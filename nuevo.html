@@ -859,7 +859,7 @@ button.sm{padding:.35em .8em;font-size:.8rem;min-height:0 !important;}
 
     <div class="card" id="sec-tes-json">
       <h2>📥 Subir movimientos.json</h2>
-      <p class="small">Archivo con <code>movimientos</code> y <code>saldos</code> (cuentas Menjador y Afa). Solo se añaden los movimientos nuevos (por su id): puedes subir el archivo cuantas veces quieras sin duplicar nada.</p>
+      <p class="small">Archivo con «movimientos» y «saldos» (cuentas Menjador y Afa). Solo se añaden los movimientos nuevos (por su id): puedes subir el archivo cuantas veces quieras sin duplicar nada.</p>
       <input type="file" id="fileMovJson" accept=".json,application/json">
       <div id="movJsonBox"></div>
     </div>
@@ -1201,7 +1201,7 @@ async function loadRoleAndStart(user){
     if(typeof v === 'string'){ r = v; }
     else if(v && typeof v === 'object'){ r = v.rol || null; c = v.clase || null; }
     window.__ROL = r; window.__CLASE = c;
-    try{ const idiomaSnap = await get(ref(db,'idiomas/'+user.uid)); window.__IDIOMA = idiomaSnap.exists() ? idiomaSnap.val() : 'es'; }
+    try{ const idiomaSnap = await get(ref(db,'idiomas/'+user.uid)); window.__IDIOMA = idiomaSnap.exists() ? idiomaSnap.val() : ((()=>{ try{ return localStorage.getItem('afa_idioma'); }catch(_){ return null; } })() || 'es'); }
     catch(e){ window.__IDIOMA = 'es'; }
     if(!['admin','monitora','profesor'].includes(r)){
       const el=document.getElementById('noRoleInfo');
@@ -1297,7 +1297,7 @@ function semaforoColor(total){
 const params = new URLSearchParams(location.search);
 const rol = window.__ROL;
 const claseParam = window.__CLASE;
-let idioma = window.__IDIOMA || 'es';
+let idioma = window.__IDIOMA || (()=>{ try{ return localStorage.getItem('afa_idioma'); }catch(_){ return null; } })() || 'es';
 
 const I18N = {
   es: {
@@ -1458,7 +1458,8 @@ const idiomaListeners = []; // callbacks de módulos que tienen contenido dinám
 function onIdiomaChange(fn){ idiomaListeners.push(fn); }
 async function cambiarIdioma(nuevo){
   idioma = nuevo;
-  if(auth.currentUser) await set(ref(db,'idiomas/'+auth.currentUser.uid), nuevo);
+  try{ localStorage.setItem('afa_idioma', nuevo); }catch(_){}
+  if(auth.currentUser){ try{ await set(ref(db,'idiomas/'+auth.currentUser.uid), nuevo); }catch(e){ console.warn('No se pudo guardar el idioma en Firebase (se aplica igualmente):', e.code||e.message); } }
   aplicarIdiomaEstatico();
   if(rol==='profesor' && claseParam) renderProfesorList();
   if(rol==='monitora'){ renderMonitoraList(); renderMonitoraMenu(); }
@@ -1640,6 +1641,142 @@ $('#btnMenu').addEventListener('click', ()=> $('#sideMenu').classList.contains('
 $('#sideOverlay').addEventListener('click', closeSideMenu);
 $('#btnMenuLogout').addEventListener('click', ()=>{ closeSideMenu(); signOut(auth); });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeSideMenu(); });
+
+/* =========================================================================
+   Traductor de la interfaz fija (castellano → català).
+   La app ya traducía lo marcado con data-i18n (profesorado, monitora, parte de
+   socios y tesorería). Este módulo traduce además el resto de textos fijos
+   (panel de administración, navegación, junta, etc.) buscando textos exactos y
+   se vuelve a aplicar solo cuando la app dibuja contenido nuevo.
+   Para volver a castellano restaura el texto original. Lo no incluido aquí
+   (p. ej. frases con datos mezclados) se queda en castellano.
+   ========================================================================= */
+const CA_DICT = {
+  // navegación y chrome
+  'Abrir menú':'Obre el menú','Menú de secciones':'Menú de seccions','Navegación principal':'Navegació principal','Más secciones':'Més seccions',
+  'Salir':'Surt','Inicio':'Inici','Comedor':'Menjador','Cuentas':'Comptes','Familias':'Famílies','Más':'Més','Junta':'Junta',
+  'Usuarios y roles':'Usuaris i rols','◀ Volver al inicio':'◀ Torna a l\'inici','Otras áreas':'Altres àrees',
+  '🍽️ Comedor AFA':'🍽️ Menjador AFA','Panel de la AFA':'Panell de l\'AFA',
+  // áreas
+  'Tesorería':'Tresoreria','Familias y socios':'Famílies i socis','Acogida matinal':'Acollida matinal','Extraescolares':'Extraescolars','Afacasal':'Afacasal',
+  'Comunicación':'Comunicació','Administración':'Administració','Profesor/a':'Professor/a','Monitora':'Monitora',
+  'Ingresos, gastos y presupuesto':'Ingressos, despeses i pressupost','Cuota de socio por familia':'Quota de soci per família',
+  'Asistencia diaria y cierre de mes':'Assistència diària i tancament de mes','Alumnos inscritos y pago':'Alumnes inscrits i pagament',
+  'Calendario de eventos y tienda':'Calendari d\'esdeveniments i botiga','Gestión del comedor escolar':'Gestió del menjador escolar',
+  'Tareas y actas de la junta':'Tasques i actes de la junta',
+  'Cuentas del curso':'Comptes del curs','Resumen por curso':'Resum per curs','Movimientos':'Moviments','Saldos':'Saldos','Resumen':'Resum',
+  'Subir movimientos.json':'Puja moviments.json','Importar extracto':'Importa extracte','Añadir movimiento':'Afegeix moviment','Listado':'Llistat',
+  'Familias':'Famílies','Fianza de libros':'Fiança de llibres','Crear familias':'Crea famílies','Importar tutores':'Importa tutors','Importar pagos':'Importa pagaments',
+  'Niños en acogida hoy':'Infants a l\'acollida avui','Cierre de mes':'Tancament de mes','Importar inscritos':'Importa inscrits','Inscritos':'Inscrits',
+  'Calendario':'Calendari','Tienda':'Botiga','Tareas':'Tasques','Actas':'Actes',
+  'Importar alumnos':'Importa alumnes','Gestión del menú':'Gestió del menú','Ver menú (familias)':'Veure menú (famílies)','Precios':'Preus',
+  'Resumen mensual':'Resum mensual','Alumnos y becas':'Alumnes i beques','Clases':'Classes','Exportar datos':'Exporta dades',
+  'Hoy de un vistazo':'Avui d\'un cop d\'ull',
+  // acceso
+  '🔐 Acceso al comedor':'🔐 Accés al menjador','Inicia sesión con tu cuenta autorizada de la AFA.':'Inicia sessió amb el teu compte autoritzat de l\'AFA.',
+  'Usuario o correo':'Usuari o correu','Usuario (p. ej. 4t) o correo':'Usuari (p. ex. 4t) o correu','Contraseña':'Contrasenya','Entrar':'Entra',
+  'Sin permisos asignados':'Sense permisos assignats','Tu cuenta no tiene ningún rol asignado. Pide a Administración de la AFA que te lo active.':'El teu compte no té cap rol assignat. Demana a l\'Administració de l\'AFA que te\'l activi.',
+  // inicio
+  'Fecha':'Data','Cargando…':'Carregant…','🍽️ Menú de hoy':'🍽️ Menú d\'avui','⚠️ Alergias — quién come hoy':'⚠️ Al·lèrgies — qui menja avui',
+  '🌅 Acogida hoy':'🌅 Acollida avui','📅 Próximos eventos':'📅 Propers esdeveniments','📋 Incidencias de hoy':'📋 Incidències d\'avui','Acciones rápidas':'Accions ràpides',
+  '📥 Sincronizar alumnado':'📥 Sincronitza alumnat','💶 Registrar pago':'💶 Registra pagament','👤 Usuarios y roles':'👤 Usuaris i rols',
+  'Marcados a comer hoy':'Marcats per menjar avui','Recaudado este mes':'Recaptat aquest mes','Familias sin pagar la cuota':'Famílies sense pagar la quota',
+  'Alumnos sin familia asignada':'Alumnes sense família assignada','Saldo de las cuentas':'Saldo dels comptes','Tareas de junta pendientes':'Tasques de junta pendents',
+  'Marcados':'Marcats','Confirmados':'Confirmats','Ingreso esporádicos':'Ingrés esporàdics','Ingreso becados (esporádicos)':'Ingrés becats (esporàdics)',
+  'Todo bajo control':'Tot sota control','Atención: previsión alta de comensales':'Atenció: previsió alta de comensals',
+  'Alerta: previsión muy alta, considerar monitor extra':'Alerta: previsió molt alta, considera monitor extra',
+  'Sin menú definido todavía para hoy.':'Encara no hi ha menú definit per avui.','Fin de semana, sin comedor.':'Cap de setmana, sense menjador.',
+  'Nadie marcado hoy con alergias registradas.':'Ningú marcat avui amb al·lèrgies registrades.','No hay eventos próximos programados.':'No hi ha esdeveniments propers programats.',
+  'Sin incidencias hoy.':'Sense incidències avui.',
+  // usuarios y roles
+  'Crea la cuenta en Firebase Console → Authentication → Users → Add user. Copia su UID y asígnale aquí el rol.':'Crea el compte a Firebase Console → Authentication → Users → Add user. Copia el seu UID i assigna-li aquí el rol.',
+  'UID del usuario':'UID de l\'usuari','Guardar rol':'Desa el rol','Crear una cuenta':'Crea un compte','Usuario (p. ej. 4t, flor)':'Usuari (p. ex. 4t, flor)',
+  'Contraseña (mín. 6 caracteres)':'Contrasenya (mín. 6 caràcters)','Crear cuenta con el rol elegido arriba':'Crea el compte amb el rol triat a dalt',
+  'Crear cuentas de prueba: 9 clases + monitora (flor)':'Crea comptes de prova: 9 classes + monitora (flor)','Copiar lista de usuarios y contraseñas':'Copia la llista d\'usuaris i contrasenyes',
+  'Roles asignados':'Rols assignats',
+  // comedor
+  'Importar lista de alumnos':'Importa llista d\'alumnes','Pegar CSV como texto':'Enganxa CSV com a text','Importar texto pegado':'Importa el text enganxat',
+  'Base oficial 2026-2027':'Base oficial 2026-2027','Sincronizar alumnado oficial':'Sincronitza alumnat oficial','🍽️ Gestión del menú':'🍽️ Gestió del menú',
+  'Semana que se muestra ahora:':'Setmana que es mostra ara:','✏️ Editar':'✏️ Edita','📑 Duplicar':'📑 Duplica','🔁 Sustituir menú':'🔁 Substitueix el menú',
+  '⛔ Desactivar':'⛔ Desactiva','➕ Nuevo menú':'➕ Nou menú','Formulario del menú':'Formulari del menú','Nombre':'Nom','Temporada':'Temporada','Periodo':'Període',
+  'Información complementaria':'Informació complementària','Guardar menú':'Desa el menú','Histórico de menús':'Històric de menús','📋 Menú del menjador':'📋 Menú del menjador',
+  'Precios (configurables)':'Preus (configurables)','Día esporádico (€)':'Dia esporàdic (€)','Medio mes (€)':'Mig mes (€)','Mes entero (€)':'Mes sencer (€)','Guardar precios':'Desa els preus',
+  'Alumnos y becas (edición manual)':'Alumnes i beques (edició manual)','Alumno / ID':'Alumne / ID','Alergias':'Al·lèrgies','Pago':'Pagament','Becado':'Becat','Beca €':'Beca €',
+  'Guardar clases':'Desa les classes','Descargar Excel':'Descarrega Excel','Descarga un Excel con alumnos, asistencia del mes seleccionado arriba y el resumen mensual.':'Descarrega un Excel amb alumnes, assistència del mes seleccionat a dalt i el resum mensual.',
+  'Una por línea. Cambiarlo no borra alumnos ya asignados a clases existentes.':'Una per línia. Canviar-ho no esborra alumnes ja assignats a classes existents.',
+  // tesorería
+  'Todas las cuentas':'Tots els comptes','📥 Subir movimientos.json':'📥 Puja moviments.json','Saldos de las cuentas':'Saldos dels comptes','Total':'Total',
+  'Ver pendientes':'Veure pendents','Ver hechas':'Veure fetes','Pendientes':'Pendents','Hechas':'Fetes',
+  // familias
+  '⬇ Descargar listado de familias y pagos (Excel)':'⬇ Descarrega llistat de famílies i pagaments (Excel)','Todas las clases':'Totes les classes',
+  'Familia':'Família','Hijos (clase)':'Fills (classe)','Tutores':'Tutors','Buscar alumno…':'Cerca alumne…','Alumno':'Alumne','Pagada':'Pagada','Devuelta':'Retornada',
+  'Pagado':'Pagat','Sin pagar':'Sense pagar','Editar hijos':'Edita fills','Editar tutores':'Edita tutors','Borrar':'Esborra',
+  // extraescolares / casal
+  '🎨 Extraescolares':'🎨 Extraescolars','⛺ Afacasal':'⛺ Afacasal','Socios AFA: 45 € (40 € + 5 € material) · No socios: 80 € (75 € + 5 € material)':'Socis AFA: 45 € (40 € + 5 € material) · No socis: 80 € (75 € + 5 € material)',
+  // junta
+  '✅ Tareas de la junta':'✅ Tasques de la junta','¿Qué hay que hacer?':'Què cal fer?','Responsable':'Responsable','Añadir tarea':'Afegeix tasca','📝 Nueva acta':'📝 Nova acta',
+  '✏️ Editar acta':'✏️ Edita acta','Título (Ej. Reunión de junta)':'Títol (Ex. Reunió de junta)','Asistentes, puntos tratados y acuerdos…':'Assistents, punts tractats i acords…',
+  'Guardar acta':'Desa l\'acta','Cancelar edición':'Cancel·la l\'edició','Editar':'Edita','No hay tareas pendientes.':'No hi ha tasques pendents.','No hay tareas hechas.':'No hi ha tasques fetes.',
+  'Todavía no hay actas.':'Encara no hi ha actes.','Sin título':'Sense títol',
+  // acogida (del panel)
+  'Archivo con «movimientos» y «saldos» (cuentas Menjador y Afa). Solo se añaden los movimientos nuevos (por su id): puedes subir el archivo cuantas veces quieras sin duplicar nada.':'Arxiu amb «moviments» i «saldos» (comptes Menjador i Afa). Només s\'afegeixen els moviments nous (pel seu id): pots pujar l\'arxiu tantes vegades com vulguis sense duplicar res.'
+};
+const CA_RE = [
+  [/^(\d+) niños marcados hoy por el profesorado$/, (m,n)=>`${n} infants marcats avui pel professorat`],
+  [/^niños? en acogida hoy$/, ()=>"infants a l'acollida avui"],
+  [/^Mostrando: (.+)$/, (m,x)=>'Mostrant: '+x],
+  [/^Actualizado a (.+)$/, (m,x)=>'Actualitzat a '+x],
+  [/^Mostrando los (\d+) más recientes de (\d+)\. Usa los filtros de mes y cuenta para ver el resto\.$/, (m,a,b)=>`Mostrant els ${a} més recents de ${b}. Fes servir els filtres de mes i compte per veure la resta.`],
+  [/^No se cuentan los traspasos entre cuentas propias \((.+)\)\. Elige una cuenta para verlos\.$/, (m,x)=>`No es compten els traspassos entre comptes propis (${x}). Tria un compte per veure'ls.`]
+];
+const _caOrig = new WeakMap(), _caWrote = new WeakMap(), _caAttrOrig = new WeakMap();
+function _caTr(txt){
+  const k = txt.replace(/\s+/g,' ').trim();
+  if(!k) return null;
+  if(CA_DICT[k]!==undefined) return CA_DICT[k];
+  const em = k.match(/^(\p{Extended_Pictographic}\uFE0F?)\s+(.+)$/u);
+  if(em && CA_DICT[em[2]]!==undefined) return em[1]+' '+CA_DICT[em[2]];
+  for(const [re,fn] of CA_RE){ const m = k.match(re); if(m) return fn(...m); }
+  return null;
+}
+function traducirDOM(root){
+  root = root || document.body;
+  const ca = (typeof idioma!=='undefined' && idioma==='ca');
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {acceptNode:n=>{
+    const p = n.parentNode; if(!p) return NodeFilter.FILTER_REJECT;
+    const t = p.nodeName; if(t==='SCRIPT'||t==='STYLE'||t==='TEXTAREA'||t==='OPTION'&&false) return NodeFilter.FILTER_REJECT;
+    if(p.closest && p.closest('[data-i18n]')) return NodeFilter.FILTER_REJECT;   // ya lo gestiona el sistema original
+    return NodeFilter.FILTER_ACCEPT; }});
+  const nodes=[]; while(w.nextNode()) nodes.push(w.currentNode);
+  nodes.forEach(n=>{
+    if(ca){
+      const wrote = _caWrote.get(n);
+      const base = (_caOrig.has(n) && n.nodeValue===wrote) ? _caOrig.get(n) : n.nodeValue;   // si la app cambió el texto, el nuevo es la base
+      const tr = _caTr(base);
+      if(tr!==null){
+        const lead=base.match(/^\s*/)[0], trail=base.match(/\s*$/)[0], nv=lead+tr+trail;
+        _caOrig.set(n, base); _caWrote.set(n, nv); if(n.nodeValue!==nv) n.nodeValue=nv;
+      } else { _caOrig.delete(n); _caWrote.delete(n); }
+    } else if(_caOrig.has(n)){
+      if(n.nodeValue===_caWrote.get(n)) n.nodeValue=_caOrig.get(n);
+      _caOrig.delete(n); _caWrote.delete(n);
+    }
+  });
+  root.querySelectorAll('[placeholder],[aria-label],[title]').forEach(el=>{
+    if(el.hasAttribute('data-i18n-placeholder')) return;
+    ['placeholder','aria-label','title'].forEach(a=>{
+      if(!el.hasAttribute(a)) return;
+      let st = _caAttrOrig.get(el); if(!st){ st={}; _caAttrOrig.set(el,st); }
+      if(ca){ const base = st[a]!==undefined ? st[a] : el.getAttribute(a); const tr=_caTr(base); if(tr!==null){ st[a]=base; if(el.getAttribute(a)!==tr) el.setAttribute(a,tr); } }
+      else if(st[a]!==undefined){ el.setAttribute(a, st[a]); delete st[a]; }
+    });
+  });
+}
+let _caTimer = null;
+const _caObs = new MutationObserver(()=>{ clearTimeout(_caTimer); _caTimer = setTimeout(()=>{ if(idioma==='ca') traducirDOM(); }, 30); });
+_caObs.observe(document.body, {childList:true, subtree:true, characterData:true});
+onIdiomaChange(()=>traducirDOM());
+if(idioma==='ca') traducirDOM();
 
 // El selector de idioma vive en la barra lateral y funciona para cualquier rol con sesión iniciada.
 aplicarIdiomaEstatico();
