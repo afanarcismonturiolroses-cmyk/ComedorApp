@@ -745,6 +745,7 @@ button.sm{padding:.35em .8em;font-size:.8rem;min-height:0 !important;}
       <h2 data-i18n="soc_titulo"></h2>
       <p class="small" id="socCuotaInfo"></p>
       <div class="grid-stats" id="socStats"></div>
+      <button id="btnSocExcel" class="secondary" style="margin-top:.4rem;">⬇ Descargar listado de familias y pagos (Excel)</button>
     </div>
 
     <details class="card" id="sec-soc-familias" open>
@@ -2940,6 +2941,35 @@ if(canAccess('socios')){
   /* -------- Fianza de libros (30€, solo 6è Primària, se devuelve el curso siguiente) -------- */
   let fzDatos = {};
   onValue(ref(db,'socios/fianza_libros'), snap=>{ fzDatos = snap.val() || {}; renderFianzaLibros(); });
+
+  /* -------- Listado para comprobar pagos (Excel): familias + cuota, y fianza de 6è -------- */
+  $('#btnSocExcel').addEventListener('click', ()=>{
+    const fdate = d => d ? new Date(d).toLocaleDateString('es-ES') : '';
+    const fam = Object.entries(socFamilias).sort((a,b)=>(a[1].nombre||'').localeCompare(b[1].nombre||'','es')).map(([id,f])=>{
+      const hijos = Object.keys(f.alumnos||{}).map(aid=>socBuscarAlumnoPorId(aid)).filter(Boolean);
+      return {
+        'Familia': f.nombre||'',
+        'Nº hijos': hijos.length,
+        'Hijos': hijos.map(s=>nombreAlumno(s)).join(' / '),
+        'Clases': hijos.map(s=>s.clase).join(' / '),
+        'Tutores': (f.tutores||[]).map(t=>t.nombre||'').filter(Boolean).join(' / '),
+        'Teléfonos': (f.tutores||[]).map(t=>t.telefono||'').filter(Boolean).join(' / '),
+        ['Cuota AFA '+CURSO_SOCIOS]: f.pagado ? 'Pagada' : 'PENDIENTE',
+        'Fecha de pago': f.pagado ? fdate(f.fechaPago) : ''
+      };
+    });
+    const fz = socTodosAlumnos().filter(s=>s.clase==='6è Primària').sort((a,b)=>nombreAlumno(a).localeCompare(nombreAlumno(b),'es')).map(s=>{
+      const x = fzDatos[s.id]||{};
+      return {'Alumno':nombreAlumno(s),'Clase':s.clase,'Fianza 30 €':x.pagado?'Pagada':'PENDIENTE','Fecha de pago':x.pagado?fdate(x.fechaPago):'','Devuelta':x.devuelto?'Sí':''};
+    });
+    const sinFam = socTodosAlumnos().filter(s=>!Object.values(socFamilias).some(f=>f.alumnos&&f.alumnos[s.id]))
+      .sort((a,b)=>nombreAlumno(a).localeCompare(nombreAlumno(b),'es')).map(s=>({'Alumno':nombreAlumno(s),'Clase':s.clase}));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(fam.length?fam:[{'Familia':'(sin familias)'}]), 'Familias y cuota');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(fz.length?fz:[{'Alumno':'(sin alumnos de 6è)'}]), 'Fianza 6è');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sinFam.length?sinFam:[{'Alumno':'(todos tienen familia)'}]), 'Alumnos sin familia');
+    XLSX.writeFile(wb, 'familias-pagos-'+todayStr()+'.xlsx');
+  });
 
   function renderFianzaLibros(){
     const box=$('#fzList'), stBox=$('#fzStats'); if(!box) return;
