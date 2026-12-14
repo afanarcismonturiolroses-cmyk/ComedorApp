@@ -451,6 +451,22 @@ details.card[open]>summary{border-bottom-color:var(--accent);}
 .dash-kpi::after{opacity:.9;}
 table th{border-bottom-color:var(--accent);}
 
+/* ===== Cabecera compacta ===== */
+header.top{padding:calc(.55rem + env(safe-area-inset-top,0px)) .9rem .6rem;flex-wrap:nowrap;border-radius:0 0 20px 20px;border-bottom-width:4px;margin-bottom:.2rem;}
+header.top>.row{flex:1 1 auto;min-width:0;flex-wrap:nowrap;gap:.5rem !important;}
+header.top>.row>div{min-width:0;}
+header.top h1{font-size:1.05rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+header.top .sub{font-size:.74rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+header.top #pageTitle::before{width:30px;height:30px;margin-right:.45rem;box-shadow:0 0 0 2px var(--accent);}
+.menu-btn svg{width:22px;height:22px;}
+.menu-btn{padding:.35rem !important;}
+@media(max-width:899px){
+  #userEmail{display:none;}
+  .userbar{background:none;padding:0;}
+  .userbar button{padding:.4em .8em;font-size:.75rem;min-height:0;}
+  header.top .sub{display:none;}
+}
+
 .t-list{list-style:none;margin:0;padding:0;}
 .t-list li{display:flex;align-items:center;gap:.7rem;padding:.7rem 0;border-bottom:1px solid var(--line);}
 .t-list li:last-child{border-bottom:none;}
@@ -1602,7 +1618,7 @@ function renderSideNav(items, subtitle){
   $('#btnMenuLogout').classList.remove('hidden');
 }
 function goToAdminHome(){
-  showSection('view-admin','🏠 Administración — Hoy de un vistazo','Panel de la AFA');
+  showSection('view-admin','🏠 Inicio','Panel de la AFA');
   const supervisar = Object.entries(AREAS).map(([key,a])=>['#action:'+key, a.icon+' '+a.label]);
   const otrasAreas = supervisar.length ? [{header:'Otras áreas'}, ...supervisar] : [];
   renderSideNav([...ADMIN_HOME_ITEMS, ...otrasAreas], 'Panel de la AFA');
@@ -1612,7 +1628,7 @@ function goToAdminHome(){
 function goToArea(key){
   const a = AREAS[key];
   const supervisando = rol==='admin';
-  showSection(a.view, `${a.icon} AFA — ${a.label}${supervisando?' (supervisión)':''}`, a.subtitle);
+  showSection(a.view, `${a.icon} ${a.label}`, a.subtitle);
   renderSideNav(supervisando ? [['#action:admin','◀ Volver al inicio'], ...a.items] : a.items, a.subtitle);
   updateTabbar(key);
   window.scrollTo({top:0});
