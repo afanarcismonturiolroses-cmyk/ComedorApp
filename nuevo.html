@@ -1,0 +1,1942 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Comedor AFA</title>
+<meta name="theme-color" content="#075985">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+
+<!--
+  ============================================================================
+  CONFIGURACIÓN NECESARIA ANTES DE DESPLEGAR
+  ============================================================================
+  1) FIREBASE_CONFIG: claves de tu proyecto Firebase (públicas, no secretas).
+  2) EMAILJS_CONFIG: para la alarma por email cuando el semáforo se pone
+     ámbar/rojo. Pasos para crearlo (gratis, sin backend):
+       a) Crea una cuenta en https://www.emailjs.com
+       b) "Email Services" > añade tu Gmail (u otro) como servicio > copia el
+          Service ID.
+       c) "Email Templates" > crea una plantilla con variables {{date}},
+          {{total}}, {{color}} en el cuerpo del mensaje. En el campo "To Email"
+          de la plantilla escribe directamente, separados por coma:
+          afanarcismonturiolroses@gmail.com, escola b7003136@xtec.cat
+          (así no hace falta gestionar destinatarios desde el código).
+       d) "Account" > copia tu Public Key.
+       e) Pega los tres valores en EMAILJS_CONFIG más abajo.
+  3) La lista de clases se edita luego desde el panel de Administración.
+  4) ACCESO: Firebase Authentication (correo + contraseña).
+  5) Enlaces por rol: ahora requieren iniciar sesión; la URL ya no es la única barrera.
+       - Profesorado: ?rol=profesor&clase=NOMBRE_DE_LA_CLASE
+       - Monitora:    ?rol=monitora
+       - Administración: ?rol=admin
+     El propio panel de Administración genera y copia estos enlaces por ti.
+  ============================================================================
+-->
+
+<script type="module">
+  window.FIREBASE_CONFIG = {
+    apiKey: "AIzaSyBFun83wXZP5WF1sTBnoJwX9bEdtueWMbY",
+    authDomain: "comedorafa.firebaseapp.com",
+    databaseURL: "https://comedorafa-default-rtdb.europe-west1.firebasedatabase.app",
+    projectId: "comedorafa",
+    storageBucket: "comedorafa.firebasestorage.app",
+    messagingSenderId: "1068343664940",
+    appId: "1:1068343664940:web:b91e68d5bb5fdf16320c89"
+  };
+  window.EMAILJS_CONFIG = {
+    serviceId: "TU_SERVICE_ID",
+    templateId: "TU_TEMPLATE_ID",
+    publicKey: "TU_PUBLIC_KEY"
+  };
+</script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+
+<style>
+:root{
+  --bg:#EEF2F7; --paper:#F6F8FB; --card:#FFFFFF; --ink:#0F172A; --muted:#64748B; --line:#E2E8F0;
+  --sky-900:#0C4A6E; --sky-800:#075985; --sky-700:#0369A1; --teal-600:#0D9488;
+  --emerald:#059669; --emerald-bg:#D1FAE5; --emerald-text:#065F46;
+  --rose:#E11D48; --rose-bg:#FFE4E6; --rose-text:#9F1239;
+  --amber:#D97706; --amber-bg:#FEF3C7; --amber-text:#92400E;
+  --rail:232px; --tabh:62px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;}
+body.has-nav{padding-bottom:calc(var(--tabh) + env(safe-area-inset-bottom,0px));}
+h1,h2,h3{font-family:inherit;font-weight:700;margin:0 0 .35em;letter-spacing:-.01em;}
+h1{font-size:1.15rem;color:#fff;line-height:1.2;}
+h2{font-size:1.05rem;color:var(--sky-900);}
+h3{font-size:.95rem;}
+button{font:inherit;cursor:pointer;border:none;border-radius:12px;padding:.7em 1.1em;min-height:44px;
+  background:var(--emerald);color:#fff;font-weight:600;transition:filter .15s,transform .05s;}
+button:hover{filter:brightness(.95);}
+button:active{transform:scale(.98);}
+button.secondary{background:#fff;color:var(--sky-800);border:1px solid var(--line);}
+button.danger{background:var(--rose);}
+button.ghost{background:rgba(255,255,255,.18);color:#fff;min-height:36px;padding:.4em .8em;font-size:.85rem;}
+button.sm.secondary{color:var(--muted);}
+button.sm{padding:.3em .65em;font-size:.8rem;min-height:34px;border-radius:9px;}
+button:disabled{opacity:.5;cursor:not-allowed;}
+input,select,textarea{font:inherit;font-size:16px;padding:.65em .75em;border:1px solid var(--line);border-radius:12px;
+  background:#fff;color:var(--ink);width:100%;min-height:44px;}
+input[type=checkbox]{min-height:0;}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--teal-600);outline-offset:1px;}
+a{color:var(--sky-700);}
+label.small{display:block;margin-bottom:.15rem;font-weight:600;}
+
+/* ---- Cabecera ---- */
+header.top{position:sticky;top:0;z-index:20;color:#fff;
+  background:linear-gradient(135deg,var(--sky-800),var(--sky-700) 55%,var(--teal-600));
+  padding:calc(.65rem + env(safe-area-inset-top,0px)) 1rem .65rem;
+  display:flex;align-items:center;justify-content:space-between;gap:.6rem;
+  box-shadow:0 2px 10px rgba(3,105,161,.18);}
+header.top .sub{font-size:.8rem;opacity:.9;}
+.userbar{display:flex;align-items:center;gap:.5rem;font-size:.8rem;}
+.userbar span{max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.9;}
+
+main{max-width:720px;margin:0 auto;padding:1rem;}
+
+/* ---- Tarjetas y elementos ---- */
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:1.1rem;margin-bottom:1rem;
+  box-shadow:0 1px 3px rgba(15,23,42,.05);min-width:0;}
+.card.flat{box-shadow:none;background:var(--paper);}
+.row{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;}
+.row-between{display:flex;justify-content:space-between;align-items:center;gap:.6rem;}
+.flexcol{display:flex;flex-direction:column;gap:.4rem;}
+.grid-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.6rem;margin:.6rem 0;}
+.stat{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:.75rem;text-align:center;}
+.stat .n{font-size:1.3rem;font-weight:700;color:var(--sky-900);white-space:nowrap;}
+.stat .l{font-size:.78rem;color:var(--muted);}
+.stat.total{background:#E0F2FE;border-color:#BAE6FD;}
+.small{font-size:.82rem;color:var(--muted);}
+.hidden{display:none !important;}
+.name{font-weight:600;}
+.tag{display:inline-block;font-size:.72rem;padding:.15em .55em;border-radius:999px;margin-left:.4em;font-weight:600;}
+.tag.alergia{background:var(--rose-bg);color:var(--rose-text);}
+.tag.becado{background:var(--amber-bg);color:var(--amber-text);}
+.tag.ok{background:var(--emerald-bg);color:var(--emerald-text);}
+table{width:100%;border-collapse:collapse;font-size:.9rem;}
+table th,table td{text-align:left;padding:.45rem .3rem;border-bottom:1px solid var(--line);}
+canvas{max-width:100%;}
+.auth-error{background:var(--rose-bg);color:var(--rose-text);padding:.7rem;border-radius:12px;margin-top:.6rem;font-size:.9rem;}
+.sync-ok{background:var(--emerald-bg);border:1px solid #A7F3D0;color:var(--emerald-text);border-radius:14px;padding:.8rem;}
+.copyrow{display:flex;gap:.4rem;align-items:center;justify-content:space-between;padding:.5rem 0;border-bottom:1px solid var(--line);}
+.copyrow:last-child{border-bottom:none;}
+.auth-card{max-width:430px;margin:2rem auto;}
+.msg-screen{max-width:480px;margin:2rem auto;text-align:center;padding:1rem;}
+details.card{padding:0;}
+details.card>summary{cursor:pointer;list-style:none;padding:1.1rem;font-size:1.05rem;font-weight:700;color:var(--sky-900);display:flex;align-items:center;justify-content:space-between;gap:.5rem;}
+details.card>summary::-webkit-details-marker{display:none;}
+details.card>summary .count{font-size:.8rem;font-weight:600;color:var(--muted);background:var(--paper);border-radius:999px;padding:.15em .7em;}
+details.card>summary::after{content:'▸';color:var(--muted);transition:transform .15s;}
+details.card[open]>summary::after{transform:rotate(90deg);}
+details.card>.details-body{padding:0 1.1rem 1.1rem;}
+
+/* ---- Semáforo y avisos ---- */
+.semaforo{display:flex;align-items:center;gap:1rem;padding:1rem;border-radius:16px;color:#fff;font-weight:700;}
+.semaforo.verde{background:var(--emerald);}
+.semaforo.amarillo{background:var(--amber);}
+.semaforo.rojo{background:var(--rose);}
+.semaforo .dot{width:20px;height:20px;border-radius:50%;background:#fff;flex:0 0 auto;}
+.banner{padding:.8rem 1rem;border-radius:14px;margin-bottom:1rem;font-weight:600;color:#fff;}
+.banner.amarillo{background:var(--amber);}
+.banner.rojo{background:var(--rose);}
+.allergy-box{background:var(--rose-bg);border:1px solid #FBCFE8;border-radius:14px;padding:.75rem;margin-top:.6rem;}
+
+/* ---- Listas de alumnos (profesorado / monitora) ---- */
+ul.students{list-style:none;margin:0;padding:0;}
+ul.students li{display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap;
+  padding:.8rem 0;border-bottom:1px solid var(--line);}
+ul.students li:last-child{border-bottom:none;}
+ul.students li .who{flex:1 1 180px;min-width:0;}
+ul.students li .actions{display:flex;gap:.4rem;flex:1 1 100%;}
+ul.students li .actions button{flex:1;}
+@media(min-width:600px){ul.students li .actions{flex:0 0 auto;}}
+button.btn-ok.on{background:var(--emerald);color:#fff;border-color:var(--emerald);}
+button.btn-bad.on{background:var(--rose);color:#fff;border-color:var(--rose);}
+.toggle{position:relative;width:58px;height:32px;flex:0 0 auto;}
+.toggle input{opacity:0;width:0;height:0;position:absolute;}
+.slider{position:absolute;inset:0;background:#CBD5E1;border-radius:999px;transition:.15s;cursor:pointer;}
+.slider:before{content:"";position:absolute;width:26px;height:26px;left:3px;top:3px;background:#fff;
+  border-radius:50%;transition:.15s;box-shadow:0 1px 2px rgba(0,0,0,.2);}
+.toggle input:checked + .slider{background:var(--emerald);}
+.toggle input:checked + .slider:before{transform:translateX(26px);}
+.menu-day{display:grid;grid-template-columns:90px 1fr;gap:.45rem;padding:.5rem 0;border-bottom:1px solid var(--line);}
+.menu-day:last-child{border-bottom:none;}
+.menu-date{font-weight:700;color:var(--sky-800);}
+
+/* ---- Alumnos (admin) ---- */
+.stu{border:1px solid var(--line);border-radius:14px;padding:.8rem;margin-bottom:.6rem;background:#fff;transition:background .3s;}
+.stu.saved{background:var(--emerald-bg);}
+.stu-head{display:flex;justify-content:space-between;gap:.5rem;align-items:flex-start;margin-bottom:.5rem;}
+.stu-fields{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;}
+.stu-fields .fld:first-child{grid-column:1/-1;}
+.fld{display:flex;flex-direction:column;gap:.2rem;font-size:.75rem;color:var(--muted);font-weight:600;}
+.fld.chk{flex-direction:row;align-items:center;gap:.5rem;align-self:end;padding-bottom:.7rem;}
+.fld.chk input{width:auto;}
+
+/* ---- Tesorería ---- */
+.seg{display:flex;gap:.2rem;background:#DDE5EE;border-radius:14px;padding:4px;margin-bottom:1rem;}
+.seg button{flex:1;background:none;color:var(--sky-800);padding:.5em .3em;font-size:.85rem;border-radius:10px;min-height:40px;}
+.seg button.on{background:#fff;box-shadow:0 1px 3px rgba(15,23,42,.12);}
+.filters{display:flex;gap:.5rem;margin-bottom:1rem;}
+.filters select,.filters input{flex:1 1 0;min-width:0;width:auto;}
+ul.movs{list-style:none;margin:0;padding:0;}
+.mov{display:grid;grid-template-columns:1fr auto auto;gap:.6rem;align-items:center;padding:.65rem 0;border-bottom:1px solid var(--line);}
+.mov:last-child{border-bottom:0;}
+.mov .mc{font-weight:600;overflow-wrap:anywhere;}
+.imp{font-weight:700;white-space:nowrap;}
+.imp.pos{color:var(--emerald);}
+.imp.neg{color:var(--rose);}
+.bar-row{margin-bottom:.7rem;}
+.bar-name{font-weight:600;overflow-wrap:anywhere;}
+.bar{height:8px;background:var(--paper);border-radius:999px;overflow:hidden;margin-top:.25rem;}
+.bar i{display:block;height:100%;}
+
+/* ---- Navegación: barra inferior (móvil) / lateral (escritorio) ---- */
+#tabbar{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;gap:.15rem;
+  background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border-top:1px solid var(--line);
+  padding:.25rem .25rem calc(.25rem + env(safe-area-inset-bottom,0px));}
+#tabbar .rail-brand{display:none;}
+#tabbar .tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:.4rem .2rem;
+  background:none;color:var(--muted);font-size:.68rem;font-weight:600;border-radius:12px;min-height:50px;}
+#tabbar .tab svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;}
+#tabbar .tab.on{color:var(--sky-700);background:#E0F2FE;}
+
+#adminBanner:empty{display:none;}
+
+/* ---- Escritorio ---- */
+@media(min-width:900px){
+  body.has-nav{padding-left:var(--rail);padding-bottom:0;}
+  #tabbar{top:0;bottom:0;right:auto;width:var(--rail);flex-direction:column;gap:.25rem;
+    padding:1.1rem .8rem;border-top:0;border-right:1px solid var(--line);background:#fff;}
+  #tabbar .rail-brand{display:block;padding:.2rem .6rem 1rem;}
+  #tabbar .rail-brand strong{display:block;color:var(--sky-900);font-size:1.05rem;}
+  #tabbar .rail-brand span{font-size:.78rem;color:var(--muted);}
+  #tabbar .tab{flex:0 0 auto;flex-direction:row;gap:.7rem;font-size:.95rem;padding:.7rem .85rem;min-height:0;justify-content:flex-start;}
+  main{max-width:1120px;padding:1.4rem;}
+  .cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;align-items:start;}
+  .cols>.card,.cols>details.card{margin-bottom:0;}
+  .cols>.wide{grid-column:1/-1;}
+  #adminStudentsList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem;}
+  .stu{margin:0;}
+  .grid-stats{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));}
+}
+@media(max-width:600px){
+  .userbar span{display:none;}
+  .grid-stats{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .stat .n{font-size:1.15rem;}
+  .menu-day{grid-template-columns:78px 1fr;}
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div>
+    <h1 id="pageTitle">🍽️ Comedor AFA</h1>
+    <div class="sub" id="pageSubtitle"></div>
+  </div>
+  <div id="userBar" class="userbar hidden"><span id="userEmail"></span><button id="btnLogout" class="ghost">Salir</button></div>
+</header>
+
+<nav id="tabbar" class="hidden" aria-label="Secciones"></nav>
+
+<main id="app">
+
+  <!-- ============ ACCESO ============ -->
+  <section id="view-login">
+    <div class="auth-card card">
+      <h2>🔐 Acceso al comedor</h2>
+      <p class="small">Inicia sesión con tu cuenta autorizada de la AFA.</p>
+      <div class="flexcol">
+        <label class="small">Usuario o correo</label>
+        <input type="text" id="loginEmail" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Usuario (p. ej. 4t) o correo">
+        <label class="small">Contraseña</label>
+        <input type="password" id="loginPassword" autocomplete="current-password" placeholder="Contraseña">
+        <button id="btnLogin">Entrar</button>
+        <div id="loginError" class="auth-error hidden"></div>
+      </div>
+    </div>
+  </section>
+
+  <div id="protectedApp" class="hidden">
+
+  <!-- ============ SIN ROL / ENLACE INVÁLIDO ============ -->
+  <section id="view-none" class="hidden">
+    <div class="msg-screen card">
+      <h2>Sin permisos asignados</h2>
+      <p class="small">Tu cuenta no tiene ningún rol asignado. Pide a Administración de la AFA que te lo active.</p>
+      <p class="small" id="noRoleInfo" style="word-break:break-all;"></p>
+      <button id="btnClaimAdmin" class="hidden">Activar mi cuenta como administrador</button>
+      <p class="small" id="claimStatus"></p>
+    </div>
+  </section>
+
+  <!-- ============ VISTA PROFESOR ============ -->
+  <section id="view-profesor" class="hidden">
+    <div class="card">
+      <input type="date" id="profesorDate" class="hidden">
+      <p class="small" style="margin:0;">Marca quién se queda hoy al comedor. Los cambios se guardan y sincronizan al instante.</p>
+    </div>
+    <div class="card"><h2>🍽️ Menú de la semana</h2><div id="profesorMenu" class="small">Cargando menú…</div></div>
+    <div class="card">
+      <div class="row-between">
+        <h2>Lista de la clase</h2>
+        <span class="small" id="profesorResumen"></span>
+      </div>
+      <ul class="students" id="profesorList"></ul>
+    </div>
+  </section>
+
+  <!-- ============ VISTA PROFESOR SIN CLASE ============ -->
+  <section id="view-profesor-noclase" class="hidden">
+    <div class="msg-screen card">
+      <h2>Falta la clase en el enlace</h2>
+      <p class="small">Este enlace de profesorado no indica una clase. Pide a Administración tu enlace personalizado (incluye <code>&clase=...</code>).</p>
+    </div>
+  </section>
+
+  <!-- ============ VISTA MONITORA ============ -->
+  <section id="view-monitora" class="hidden">
+    <div class="card">
+      <div class="row" style="align-items:flex-end;">
+        <div class="flexcol" style="flex:1 1 150px;"><label class="small">Fecha</label><input type="date" id="monitoraDate"></div>
+        <div class="flexcol" style="flex:1 1 110px;"><label class="small">Monitores hoy</label>
+          <input type="number" id="monitorsCount" min="0"></div>
+      </div>
+      <div id="monitoraBanner" style="margin-top:.8rem;"></div>
+      <div id="monitoraSemaforoBox" class="semaforo verde" style="margin-top:.6rem;">
+        <div class="dot"></div>
+        <div>
+          <div id="monitoraSemaforoTexto">Cargando…</div>
+          <div class="small" id="monitoraSemaforoDetalle" style="opacity:.9;color:#fff;"></div>
+        </div>
+      </div>
+      <div class="row" style="margin-top:.7rem;">
+        <button id="btnProtocolo" class="danger">📞 Activar protocolo: llamar monitor extra</button>
+        <span class="small" id="protocoloStatus"></span>
+      </div>
+      <div class="grid-stats" id="monitoraStats"></div>
+    </div>
+    <div class="card">
+      <h2>🍽️ Menú de la semana</h2>
+      <div id="monitoraMenu" class="small">Cargando menú…</div>
+      <div id="monitoraAllergies"></div>
+    </div>
+    <div class="card">
+      <div class="row-between">
+        <h2>Niños marcados para comer hoy</h2>
+        <button id="btnAddExtra" class="secondary sm">+ Añadir</button>
+      </div>
+      <p class="small">Confirma quién come realmente. Si alguien iba a quedarse y al final no, anota la incidencia.</p>
+      <ul class="students" id="monitoraList"></ul>
+    </div>
+  </section>
+
+  <!-- ============ VISTA ADMIN (una "página" por pestaña) ============ -->
+  <section id="view-admin" class="hidden cols">
+
+    <div id="adminBanner" class="wide"></div>
+
+    <!-- Pestaña Resumen -->
+    <div class="card wide" id="sec-inicio">
+      <h2>Hoy de un vistazo</h2>
+      <div class="row" style="margin-bottom:.6rem;">
+        <div class="flexcol"><label class="small">Fecha</label><input type="date" id="adminDate"></div>
+      </div>
+      <div id="semaforoBox" class="semaforo verde">
+        <div class="dot"></div>
+        <div>
+          <div id="semaforoTexto">Cargando…</div>
+          <div class="small" id="semaforoDetalle" style="opacity:.9;color:#fff;"></div>
+        </div>
+      </div>
+      <div class="grid-stats" id="adminDayStats"></div>
+      <canvas id="chartDay" height="140"></canvas>
+    </div>
+
+    <div class="card wide" id="sec-mes">
+      <h2>Resumen mensual</h2>
+      <div class="row"><input type="month" id="adminMonth" style="max-width:220px;"></div>
+      <div class="grid-stats" id="adminMonthStats"></div>
+      <div class="cols" style="margin-top:.6rem;">
+        <div><canvas id="chartMonthAttendance" height="150"></canvas></div>
+        <div><canvas id="chartMonthIncome" height="150"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Pestaña Menú -->
+    <div class="card wide" id="sec-menu">
+      <h2>🍽️ Menú semanal</h2>
+      <p class="small">Flor y el profesorado lo consultan desde su vista.</p>
+      <div class="row"><div class="flexcol"><label class="small">Semana (lunes)</label><input type="date" id="menuWeek"></div></div>
+      <div id="menuEditor"></div>
+      <div class="row" style="margin-top:.6rem;"><button id="btnGuardarMenu">Guardar menú</button><span id="menuStatus" class="small"></span></div>
+    </div>
+
+    <!-- Pestaña Alumnos -->
+    <div class="card wide" id="sec-alumnos">
+      <div class="row-between"><h2>Alumnos y becas</h2><span class="small" id="alumnosCount"></span></div>
+      <p class="small">Los cambios se guardan solos al salir de cada campo.</p>
+      <div class="filters">
+        <select id="adminClassFilter"></select>
+        <input type="search" id="adminSearch" placeholder="Buscar por nombre…">
+      </div>
+      <div id="adminStudentsList"></div>
+    </div>
+
+    <details class="card wide" id="sec-import">
+      <summary>Importar alumnos</summary>
+      <div class="details-body">
+        <p class="small">Excel/CSV con columnas: nombre, clase, alergias, tipo de pago (mensual/quincena/esporadico), becado (sí/no), importe beca.</p>
+        <input type="file" id="fileImport" accept=".xlsx,.xls,.csv">
+        <div class="row" style="margin-top:.5rem;"><button id="btnPasteCSV" class="secondary">Pegar CSV como texto</button></div>
+        <textarea id="csvPasteArea" class="hidden" rows="5" placeholder="nombre,clase,alergias,tipoPago,becado,becaImporte" style="margin-top:.5rem;"></textarea>
+        <button id="btnImportPaste" class="hidden" style="margin-top:.5rem;">Importar texto pegado</button>
+        <p id="importStatus" class="small"></p>
+        <div class="sync-ok" style="margin-top:.7rem;"><strong>Base oficial 2026-2027</strong><br><span class="small">Elige el archivo ALUMNADO_OFICIAL_2026-2027.json (guardado en tu Drive, no en GitHub) y pulsa sincronizar.</span><br><input type="file" id="fileOfficial" style="margin-top:.5rem;"><br><button id="btnSyncOfficial" style="margin-top:.5rem;">Sincronizar alumnado oficial</button><span id="syncOfficialStatus" class="small" style="margin-left:.5rem"></span></div>
+      </div>
+    </details>
+
+    <!-- Pestaña Ajustes -->
+    <div class="card" id="sec-precios">
+      <h2>Precios</h2>
+      <div class="flexcol">
+        <div><label class="small">Día esporádico (€)</label><input type="number" id="precioEsporadico" step="0.5"></div>
+        <div><label class="small">Medio mes (€)</label><input type="number" id="precioMedioMes" step="0.5"></div>
+        <div><label class="small">Mes entero (€)</label><input type="number" id="precioMesEntero" step="0.5"></div>
+      </div>
+      <div class="row" style="margin-top:.6rem;"><button id="btnGuardarPrecios">Guardar precios</button><span id="preciosStatus" class="small"></span></div>
+    </div>
+
+    <div class="card" id="sec-clases">
+      <h2>Clases</h2>
+      <p class="small">Una por línea. Cambiarlo no borra alumnos ya asignados a clases existentes.</p>
+      <textarea id="classesEditor" rows="6"></textarea>
+      <button id="btnGuardarClases" style="margin-top:.5rem;">Guardar clases</button>
+    </div>
+
+    <div class="card wide" id="sec-enlaces">
+      <h2>Usuarios y roles</h2>
+      <p class="small">Crea la cuenta aquí abajo y se le asigna el rol elegido. También puedes asignar un rol a un UID que ya exista (Firebase Console → Authentication → Users).</p>
+      <div class="cols">
+        <div class="flexcol">
+          <h3>Rol de la cuenta</h3>
+          <select id="rolTipo"><option value="profesor">Profesor/a</option><option value="monitora">Monitora</option><option value="tesoreria">Tesorería</option><option value="admin">Administración</option></select>
+          <div id="rolClaseBox"><select id="rolClase"></select></div>
+          <input id="rolUid" placeholder="UID de un usuario ya existente">
+          <button id="btnGuardarRol" class="secondary">Asignar rol a este UID</button>
+          <span id="rolStatus" class="small"></span>
+        </div>
+        <div class="flexcol">
+          <h3>Crear una cuenta</h3>
+          <input id="newUser" placeholder="Usuario (p. ej. 4t, flor)" autocapitalize="none" autocorrect="off" spellcheck="false">
+          <input id="newPass" placeholder="Contraseña (mín. 6 caracteres)" autocapitalize="none" autocorrect="off" spellcheck="false">
+          <button id="btnCrearCuenta">Crear cuenta con el rol elegido</button>
+          <button id="btnCrearTodas" class="secondary">Crear las 9 cuentas de clase + monitora (flor)</button>
+          <span id="cuentaStatus" class="small"></span>
+          <textarea id="cuentasResultado" class="hidden" rows="8" readonly style="font-size:.85rem;"></textarea>
+          <button id="btnCopiarCuentas" class="secondary hidden">Copiar lista de usuarios y contraseñas</button>
+        </div>
+      </div>
+      <details class="card flat" style="margin-top:1rem;" open>
+        <summary>Roles asignados <span class="count" id="rolesCount"></span></summary>
+        <div class="details-body"><div id="rolesList"></div></div>
+      </details>
+      <div id="enlacesList" class="hidden"></div>
+    </div>
+
+    <div class="card" id="sec-export">
+      <h2>Exportar datos</h2>
+      <p class="small">Descarga un Excel con alumnos, asistencia del mes elegido en la pestaña Resumen y el resumen mensual.</p>
+      <button id="btnExport">Descargar Excel</button>
+    </div>
+
+  </section>
+
+  <!-- ============ VISTA TESORERÍA ============ -->
+  <section id="view-tesoreria" class="hidden">
+
+    <div class="seg" id="tesSeg"></div>
+
+    <div class="filters" id="tesFilters">
+      <select id="tesFiltroCuenta" aria-label="Cuenta"></select>
+      <select id="tesFiltroPeriodo" aria-label="Periodo"></select>
+    </div>
+
+    <!-- Resumen -->
+    <div id="tesPage-resumen" class="cols">
+      <div class="card wide hidden" id="sec-tes-saldos">
+        <h2>Saldos actuales</h2>
+        <div class="grid-stats" id="tesSaldos"></div>
+        <p class="small" id="tesSaldosFecha" style="margin:0;"></p>
+      </div>
+      <div class="card wide" id="sec-tes-inicio">
+        <h2>Ingresos y gastos</h2>
+        <div class="grid-stats" id="tesStats"></div>
+        <p class="small" id="tesNota" style="margin:0;"></p>
+      </div>
+      <div class="card"><h3 style="color:var(--emerald-text);">Ingresos por categoría</h3><div id="tesCatIngresos"></div></div>
+      <div class="card"><h3 style="color:var(--rose-text);">Gastos por categoría</h3><div id="tesCatGastos"></div></div>
+      <div class="card wide hidden" id="sec-tes-resumen">
+        <div class="row-between">
+          <h2>Cuentas oficiales del curso</h2>
+          <select id="tesCursoSel" style="max-width:140px;"></select>
+        </div>
+        <div class="grid-stats" id="tesResumenStats"></div>
+        <div class="cols" style="margin-top:.8rem;">
+          <div><h3 style="color:var(--emerald-text);">Ingresos</h3><div id="tesResumenIngresos"></div></div>
+          <div><h3 style="color:var(--rose-text);">Gastos</h3><div id="tesResumenGastos"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Movimientos -->
+    <div id="tesPage-movs" class="hidden">
+      <div class="card" id="sec-tes-movs">
+        <div class="row-between"><h2>Movimientos</h2><span class="small" id="tesMovsCount"></span></div>
+        <ul class="movs" id="tesList"></ul>
+        <button id="btnTesMas" class="secondary hidden" style="width:100%;margin-top:.6rem;">Ver más</button>
+      </div>
+    </div>
+
+    <!-- Añadir a mano -->
+    <div id="tesPage-add" class="hidden">
+      <div class="card" id="sec-tes-manual">
+        <h2>Añadir movimiento</h2>
+        <div class="flexcol">
+          <div><label class="small">Fecha</label><input type="date" id="tesFecha"></div>
+          <div><label class="small">Concepto</label><input type="text" id="tesConcepto" placeholder="Ej. Factura material escolar"></div>
+          <div class="row">
+            <div style="flex:1 1 130px;"><label class="small">Tipo</label>
+              <select id="tesTipo"><option value="ingreso">Ingreso</option><option value="gasto">Gasto</option></select></div>
+            <div style="flex:1 1 130px;"><label class="small">Importe (€)</label><input type="number" id="tesImporte" step="0.01" min="0" inputmode="decimal"></div>
+          </div>
+          <div class="row">
+            <div style="flex:1 1 130px;"><label class="small">Cuenta</label><select id="tesCuenta"></select></div>
+            <div style="flex:1 1 130px;"><label class="small">Categoría (opcional)</label><input type="text" id="tesCategoria" list="tesCategoriasList" placeholder="Ej. Material"></div>
+          </div>
+          <datalist id="tesCategoriasList"></datalist>
+          <div class="row"><button id="btnTesAdd">Añadir movimiento</button><span id="tesAddStatus" class="small"></span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Subir archivo -->
+    <div id="tesPage-import" class="hidden">
+      <div class="card" id="sec-tes-import">
+        <h2>Subir archivo</h2>
+        <p class="small">Un solo sitio para todo: <strong>movimientos.json</strong> (movimientos y saldos de Menjador y Afa), un <strong>extracto del banco</strong> (Excel/CSV) o, solo administración, las cuentas oficiales de <em>Cuentas Transparentes</em> (.json/.html). Antes de guardar nada verás un resumen.</p>
+        <input type="file" id="fileTes" accept=".json,.html,.htm,.csv,.xlsx,.xls">
+        <div id="importPreview" style="margin-top:.8rem;"></div>
+      </div>
+    </div>
+  </section>
+
+  </div>
+
+</main>
+
+<script type="module">
+import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-app.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-auth.js";
+import {
+  getDatabase, ref, onValue, set, update, push, remove, get
+} from "https://www.gstatic.com/firebasejs/10.13.0/firebase-database.js";
+
+const app = initializeApp(window.FIREBASE_CONFIG);
+const auth = getAuth(app);
+const db = getDatabase(app);
+
+const loginEmail = document.querySelector("#loginEmail");
+const loginPassword = document.querySelector("#loginPassword");
+const loginError = document.querySelector("#loginError");
+const protectedApp = document.querySelector("#protectedApp");
+const viewLogin = document.querySelector("#view-login");
+const userBar = document.querySelector("#userBar");
+const userEmail = document.querySelector("#userEmail");
+
+const USER_DOMAIN='@gmail.com'; const USER_ALIAS_PREFIX='afanarcismonturiolroses+';
+function normUser(u){ return String(u||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9._-]+/g,'-').replace(/^-+|-+$/g,''); }
+function toLoginEmail(u){ u=String(u||'').trim(); return u.includes('@') ? u : USER_ALIAS_PREFIX+normUser(u)+USER_DOMAIN; }
+function showLoginError(message){ loginError.textContent = message; loginError.classList.remove("hidden"); }
+
+loginEmail.addEventListener("keydown", e=>{ if(e.key==="Enter") loginPassword.focus(); });
+loginPassword.addEventListener("keydown", e=>{ if(e.key==="Enter") document.querySelector("#btnLogin").click(); });
+document.querySelector("#btnLogin").addEventListener("click", async ()=>{
+  const rawUser=loginEmail.value.trim(), password=loginPassword.value;
+  loginError.classList.add("hidden");
+  if(!rawUser || !password){ showLoginError("Introduce el usuario y la contraseña."); return; }
+  const email = toLoginEmail(rawUser);
+  const btn=document.querySelector("#btnLogin"); btn.disabled=true; btn.textContent="Entrando…";
+  try{ await signInWithEmailAndPassword(auth,email,password); }
+  catch(e){ console.error("Firebase Auth error:", e); showLoginError(`Error Firebase: ${e.code || "desconocido"} — ${e.message || "sin detalle"}`); }
+  finally{ btn.disabled=false; btn.textContent="Entrar"; }
+});
+document.querySelector("#btnLogout").addEventListener("click", ()=>signOut(auth));
+
+let appStarted=false;
+onAuthStateChanged(auth, user=>{
+  if(!user){
+    if(appStarted){ location.reload(); return; }
+    appStarted=false;
+    protectedApp.classList.add("hidden");
+    document.getElementById("tabbar").classList.add("hidden");
+    document.body.classList.remove("has-nav");
+    viewLogin.classList.remove("hidden");
+    userBar.classList.add("hidden");
+    return;
+  }
+  viewLogin.classList.add("hidden");
+  protectedApp.classList.remove("hidden");
+  userBar.classList.remove("hidden");
+  userEmail.textContent=user.email||"Usuario autenticado";
+  if(!appStarted){ appStarted=true; loadRoleAndStart(user); }
+});
+
+async function loadRoleAndStart(user){
+  try{
+    const snap = await get(ref(db,'roles/'+user.uid));
+    const v = snap.exists() ? snap.val() : null;
+    let r = null, c = null;
+    if(typeof v === 'string'){ r = v; }
+    else if(v && typeof v === 'object'){ r = v.rol || null; c = v.clase || null; }
+    window.__ROL = r; window.__CLASE = c;
+    if(!['admin','monitora','profesor'].includes(r)){
+      const el=document.getElementById('noRoleInfo');
+      if(el) el.textContent='Datos técnicos · UID: '+user.uid+' · valor leído en roles/'+user.uid+': '+JSON.stringify(v);
+    }
+  }catch(e){
+    console.error('No se pudo leer el rol:', e);
+    window.__ROL = null; window.__CLASE = null;
+    const el=document.getElementById('noRoleInfo');
+    if(el) el.textContent='Datos técnicos · UID: '+user.uid+' · error al leer el rol: '+(e.code||'')+' '+(e.message||e);
+  }
+  offerClaimAdmin(user);
+  startApp();
+}
+
+// Arranque inicial: la cuenta de la AFA puede darse a sí misma el rol de administración.
+// La protección real son las reglas de la base de datos: con las reglas por rol activas,
+// solo un administrador puede escribir en roles/, así que este botón deja de funcionar para cualquier otro.
+function offerClaimAdmin(user){
+  if(['admin','monitora','profesor'].includes(window.__ROL)) return;
+  if((user.email||'').toLowerCase()!=='afanarcismonturiolroses@gmail.com') return;
+  const b=document.getElementById('btnClaimAdmin'); if(!b) return;
+  b.classList.remove('hidden');
+  b.onclick=async()=>{
+    const st=document.getElementById('claimStatus');
+    b.disabled=true; st.textContent='Guardando…';
+    try{
+      await set(ref(db,'roles/'+user.uid),'admin');
+      st.textContent='Listo ✓ Recargando…';
+      setTimeout(()=>location.reload(),800);
+    }catch(e){
+      b.disabled=false;
+      st.textContent='Error: '+(e.code||'')+' '+(e.message||e);
+    }
+  };
+}
+
+function startApp(){
+if(window.emailjs && window.EMAILJS_CONFIG?.publicKey && window.EMAILJS_CONFIG.publicKey!=="TU_PUBLIC_KEY"){
+  emailjs.init(window.EMAILJS_CONFIG.publicKey);
+}
+
+const CLASSES_DEFAULT = ["4t Primària", "3r Primària", "2n Primària", "1r Primària", "5è Primària", "I3 Infantil", "I4 Infantil", "6è Primària", "I5 Infantil"];
+
+// Padrón oficial 2026-2027 generado desde Matriculados_2026-2027.xlsx.
+let OFFICIAL_STUDENTS = []; // se carga desde un archivo JSON privado (no está en GitHub)
+
+const todayStr = () => new Date().toISOString().slice(0,10);
+const euro = n => (Number(n)||0).toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2}) + " €";
+const $ = sel => document.querySelector(sel);
+const $$ = sel => Array.from(document.querySelectorAll(sel));
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+const UMBRAL_AMARILLO = 81;
+const UMBRAL_ROJO = 101;
+function semaforoColor(total){
+  if(total >= UMBRAL_ROJO) return 'rojo';
+  if(total >= UMBRAL_AMARILLO) return 'amarillo';
+  return 'verde';
+}
+
+/* ---------------- Enrutado por URL (?rol=...&clase=...) ---------------- */
+const params = new URLSearchParams(location.search);
+const rol = window.__ROL;
+const claseParam = window.__CLASE;
+
+function showSection(id, title, subtitle){
+  ['view-none','view-profesor','view-profesor-noclase','view-monitora','view-admin','view-tesoreria'].forEach(v=>{
+    $('#'+v).classList.toggle('hidden', v!==id);
+  });
+  $('#pageTitle').textContent = title;
+  $('#pageSubtitle').textContent = subtitle || '';
+}
+
+/* ---------------- Navegación por pestañas ----------------
+   Móvil: barra inferior tipo app. Escritorio (>=900px): barra lateral.
+   Cada pestaña de administración enseña un grupo de tarjetas de #view-admin;
+   "Cuentas" lleva a la vista de Tesorería (que tiene su propio selector interno). */
+const ICONS = {
+  home:'<path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
+  menu:'<path d="M7 3v8M4 3v5a3 3 0 0 0 6 0V3M7 11v10M17 3c-2 2-3 5-3 8h3v10"/>',
+  users:'<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14.5c2.4.4 4 2.3 4 5"/>',
+  wallet:'<rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18M16 14.5h2"/>',
+  sliders:'<path d="M4 6h8M18 6h2M4 12h2M12 12h8M4 18h10M20 18h0"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>'
+};
+
+// Registro de áreas fuera del comedor. Añadir una aquí y una pestaña en ADMIN_TABS la hace accesible a admin.
+const AREAS = {
+  tesoreria: { view:'view-tesoreria', icon:'💰', label:'Cuentas', subtitle:'Ingresos, gastos y saldos' }
+};
+// El rol admin es universal: accede a cualquier área registrada.
+function canAccess(area){ return rol===area || rol==='admin'; }
+
+const ADMIN_TABS = [
+  {id:'resumen',   label:'Resumen',  icon:'home',    subtitle:'Hoy y resumen del mes', sections:['#sec-inicio','#sec-mes']},
+  {id:'menu',      label:'Menú',     icon:'menu',    subtitle:'Menú semanal',          sections:['#sec-menu']},
+  {id:'alumnos',   label:'Alumnos',  icon:'users',   subtitle:'Alumnos y becas',       sections:['#sec-alumnos','#sec-import']},
+  {id:'tesoreria', label:'Cuentas',  icon:'wallet',  area:'tesoreria'},
+  {id:'ajustes',   label:'Ajustes',  icon:'sliders', subtitle:'Precios, clases, usuarios y exportación', sections:['#sec-precios','#sec-clases','#sec-enlaces','#sec-export']}
+];
+const ADMIN_SECTIONS = [...new Set(ADMIN_TABS.flatMap(t=>t.sections||[]))];
+let adminTab = 'resumen';
+
+function renderTabbar(tabs, activeId, onSelect){
+  const bar = $('#tabbar');
+  if(!tabs){ bar.classList.add('hidden'); document.body.classList.remove('has-nav'); return; }
+  bar.innerHTML = `<div class="rail-brand"><strong>🍽️ Comedor AFA</strong><span>Panel de la AFA</span></div>` +
+    tabs.map(t=>`<button class="tab ${t.id===activeId?'on':''}" data-tab="${t.id}" aria-label="${t.label}">
+      <svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[t.icon]||''}</svg><span>${t.label}</span></button>`).join('');
+  bar.querySelectorAll('.tab').forEach(b=>b.addEventListener('click', ()=>onSelect(b.dataset.tab)));
+  bar.classList.remove('hidden');
+  document.body.classList.add('has-nav');
+}
+function goToAdminTab(id){
+  const tab = ADMIN_TABS.find(t=>t.id===id) || ADMIN_TABS[0];
+  adminTab = tab.id;
+  if(tab.area){ goToArea(tab.area); return; }
+  renderTabbar(ADMIN_TABS, tab.id, goToAdminTab);
+  showSection('view-admin','🍽️ Comedor AFA', tab.subtitle);
+  ADMIN_SECTIONS.forEach(sel=>{ const el=$(sel); if(el) el.classList.toggle('hidden', !tab.sections.includes(sel)); });
+  $('#adminBanner').classList.toggle('hidden', tab.id!=='resumen');
+  window.scrollTo({top:0});
+}
+function goToAdminHome(){ goToAdminTab(adminTab); }
+function goToArea(key){
+  const a = AREAS[key];
+  if(rol==='admin'){
+    const t = ADMIN_TABS.find(x=>x.area===key);
+    renderTabbar(ADMIN_TABS, t ? t.id : '', goToAdminTab);
+  } else {
+    renderTabbar(null);
+  }
+  showSection(a.view, `${a.icon} AFA — ${a.label}`, a.subtitle);
+  window.scrollTo({top:0});
+}
+
+if(rol==='profesor'){
+  if(claseParam){ showSection('view-profesor','🍽️ Comedor — Profesorado', claseParam); }
+  else{ showSection('view-profesor-noclase','🍽️ Comedor'); }
+} else if(rol==='monitora'){
+  showSection('view-monitora','🍽️ Comedor — Monitora','Recuento y confirmación');
+} else if(rol==='admin'){
+  goToAdminTab('resumen');
+} else if(AREAS[rol]){
+  goToArea(rol);
+} else {
+  showSection('view-none','🍽️ Comedor AFA');
+}
+
+/* ---------------- Estado global en memoria (reflejo de Firebase) ---------------- */
+let classesList = [...CLASSES_DEFAULT];
+let students = {};
+let precios = { esporadico: 0, medioMes: 0, mesEntero: 0 };
+let attendanceCache = {};
+let activeDates = new Set();
+let menuWeekData = {};
+
+onValue(ref(db,'config/classes'), snap=>{
+  classesList = snap.exists() ? Object.values(snap.val()) : [...CLASSES_DEFAULT];
+  if(rol==='admin'){
+    renderAdminClassFilter();
+    $('#classesEditor').value = classesList.join('\n');
+    renderEnlaces();
+  }
+});
+onValue(ref(db,'config/precios'), snap=>{
+  if(snap.exists()) precios = snap.val();
+  if(rol==='admin'){
+    $('#precioEsporadico').value = precios.esporadico || 0;
+    $('#precioMedioMes').value = precios.medioMes || 0;
+    $('#precioMesEntero').value = precios.mesEntero || 0;
+    renderAdminDayStats();
+    renderMonthStats();
+  }
+});
+// Firebase usa ahora una única colección plana: students/ALU-0001 ... ALU-0198.
+// En memoria mantenemos agrupación por clase para que el resto de la interfaz sea sencilla.
+function groupStudentsByClass(allStudents){
+  const grouped = {};
+  for(const [id,s] of Object.entries(allStudents||{})){
+    if(!s || s.activo===false) continue;
+    const clase = s.clase || 'Sin clase';
+    (grouped[clase] ||= {})[id] = {...s, id: s.id || id};
+  }
+  return grouped;
+}
+function flatStudents(){
+  return students && !Array.isArray(students) ? students : {};
+}
+
+// admin y monitora ven la colección entera (igual que antes); profesor solo puede leer su propia
+// clase, así que primero lee la lista de IDs de roster_by_clase y luego cada alumno por su ID.
+if(rol==='admin' || rol==='monitora'){
+  onValue(ref(db,'students'), snap=>{
+    const raw = snap.val() || {};
+    students = groupStudentsByClass(raw);
+    if(rol==='monitora') renderMonitoraList();
+    if(rol==='admin'){ renderAdminStudentsTable(); renderAdminDayStats(); }
+  });
+} else if(rol==='profesor' && claseParam){
+  onValue(ref(db,'roster_by_clase/'+claseParam), rosterSnap=>{
+    const ids = Object.keys(rosterSnap.val() || {});
+    profesorRosterIds = ids;
+    students = {[claseParam]: {}};
+    ids.forEach(id=>{
+      onValue(ref(db,'students/'+id), snap=>{
+        if(!snap.exists()){ delete students[claseParam][id]; }
+        else { const s=snap.val(); if(s.activo!==false) students[claseParam][id] = {...s, id:s.id||id}; else delete students[claseParam][id]; }
+        renderProfesorList();
+      });
+    });
+    activeDates.forEach(date => ids.forEach(id => listenAttendanceForStudent(date, id)));
+    if(ids.length===0) renderProfesorList();
+  });
+}
+
+let profesorRosterIds = [];
+function listenAttendanceForStudent(date, id){
+  onValue(ref(db, `attendance/${date}/${id}`), snap=>{
+    if(!attendanceCache[date]) attendanceCache[date] = {};
+    attendanceCache[date][id] = snap.val() || null;
+    if(!snap.exists()) delete attendanceCache[date][id];
+    renderProfesorList(); renderProfesorMenu();
+  });
+}
+function listenAttendanceForDate(date){
+  if(rol==='profesor'){
+    // Asistencia restringida a los alumnos de la propia clase, leída uno a uno.
+    if(!attendanceCache[date]) attendanceCache[date] = {};
+    profesorRosterIds.forEach(id => listenAttendanceForStudent(date, id));
+    return;
+  }
+  // admin y monitora: asistencia plana, un único listener por fecha: attendance/AAAA-MM-DD/ALU-0001
+  onValue(ref(db, `attendance/${date}`), snap=>{
+    attendanceCache[date] = snap.val() || {};
+    if(rol==='monitora') renderMonitoraList();
+    if(rol==='admin'){ renderAdminDayStats(); }
+  });
+}
+function ensureListening(date){
+  if(activeDates.has(date)) return;
+  activeDates.add(date);
+  listenAttendanceForDate(date);
+}
+
+/* =========================================================================
+   MENÚ SEMANAL
+   ======================================================================== */
+const DAY_NAMES = ['Lunes','Martes','Miércoles','Jueves','Viernes'];
+function mondayOf(dateStr){
+  const d=new Date(dateStr+'T12:00:00');
+  const day=(d.getDay()+6)%7; d.setDate(d.getDate()-day);
+  return d.toISOString().slice(0,10);
+}
+function listenMenu(week){
+  onValue(ref(db,'menu/'+week), snap=>{
+    menuWeekData=snap.exists()?snap.val():{};
+    if(rol==='admin') renderMenuEditor();
+    if(rol==='monitora') renderMonitoraMenu();
+    if(rol==='profesor' && claseParam) renderProfesorMenu();
+  });
+}
+function renderProfesorMenu(){ const target=$('#profesorMenu'); if(target) renderMenuReadOnly(target); }
+function renderMenuReadOnly(target){
+  const week=$('#menuWeek')?.value || mondayOf(todayStr());
+  const data=menuWeekData||{};
+  target.innerHTML=DAY_NAMES.map((d,i)=>{
+    const key=String(i+1); const v=data[key]||{};
+    return `<div class="menu-day"><div class="menu-date">${d}</div><div>${v.plato||'<span class="small">Sin definir</span>'}${v.notas?`<div class="small">${v.notas}</div>`:''}</div></div>`;
+  }).join('');
+}
+function renderMenuEditor(){
+  if(rol!=='admin') return;
+  const target=$('#menuEditor'); if(!target) return;
+  target.innerHTML=DAY_NAMES.map((d,i)=>{const v=menuWeekData[String(i+1)]||{};return `<div class="menu-day"><div class="menu-date">${d}</div><div><input class="menu-plato" data-day="${i+1}" placeholder="Primer plato / segundo / postre" value="${(v.plato||'').replace(/"/g,'&quot;')}"><input class="menu-notas" data-day="${i+1}" placeholder="Notas, alérgenos, cambios…" value="${(v.notas||'').replace(/"/g,'&quot;')}" style="margin-top:.3rem"></div></div>`;}).join('');
+}
+function renderMonitoraMenu(){
+  const target=$('#monitoraMenu'); if(!target) return;
+  target.innerHTML=DAY_NAMES.map((d,i)=>{const v=menuWeekData[String(i+1)]||{};return `<div class="menu-day"><div class="menu-date">${d}</div><div>${v.plato||'<span class="small">Sin definir</span>'}${v.notas?`<div class="small">${v.notas}</div>`:''}</div></div>`;}).join('');
+}
+function renderMonitoraAllergies(){
+  if(rol!=='monitora') return;
+  const date=$('#monitoraDate')?.value||todayStr(); const dayAtt=attendanceCache[date]||{}; const out=[];
+  for(const classId of Object.keys(students)) for(const [id,s] of Object.entries(students[classId]||{})){
+    const a=dayAtt[id];
+    if(a?.marcaProfesor && s.alergias) out.push(`<div><strong>${s.nombre} ${s.apellidos||''}</strong> <span class="small">(${classId})</span> — ⚠ ${s.alergias}</div>`);
+  }
+  const box=$('#monitoraAllergies'); box.innerHTML=out.length?`<div class="allergy-box"><strong>⚠ Alergias/restricciones de hoy</strong>${out.join('')}</div>`:'';
+}
+
+if(rol==='admin'){
+  $('#menuWeek').value=mondayOf(todayStr());
+  listenMenu($('#menuWeek').value);
+  $('#menuWeek').addEventListener('change',()=>listenMenu($('#menuWeek').value));
+  $('#btnGuardarMenu').addEventListener('click',async()=>{
+    const data={};
+    $$('#menuEditor .menu-plato').forEach(el=>{const day=el.dataset.day; const notas=$(`#menuEditor .menu-notas[data-day="${day}"]`)?.value||''; data[day]={plato:el.value.trim(),notas:notas.trim()};});
+    await set(ref(db,'menu/'+$('#menuWeek').value),data);
+    $('#menuStatus').textContent='Menú guardado ✓'; setTimeout(()=>$('#menuStatus').textContent='',1800);
+  });
+}
+if(rol==='monitora'){
+  listenMenu(mondayOf(todayStr()));
+}
+
+/* =========================================================================
+   VISTA PROFESOR (bloqueada a su clase vía ?clase=)
+   ========================================================================= */
+if(rol==='profesor' && claseParam){
+  $('#profesorDate').value = todayStr();
+  ensureListening(todayStr());
+  listenMenu(mondayOf(todayStr()));
+}
+
+
+function renderProfesorList(){
+  const classId = claseParam;
+  const date = todayStr();
+  const list = $('#profesorList');
+  const classStudents = students[classId] || {};
+  const att = attendanceCache[date] || {};
+  const ids = Object.keys(classStudents);
+  if(ids.length===0){ list.innerHTML = '<li class="small">No hay alumnos cargados en esta clase todavía.</li>'; $('#profesorResumen').textContent=''; return; }
+  let quedan = 0;
+  list.innerHTML = ids.map(id=>{
+    const s = classStudents[id];
+    const checked = !!(att[id] && att[id].marcaProfesor);
+    if(checked) quedan++;
+    return `<li>
+      <span><span class="name">${s.nombre} ${s.apellidos||''}</span>
+        ${s.alergias ? `<span class="tag alergia">⚠ ${s.alergias}</span>`:''}
+        ${s.becado ? `<span class="tag becado">Becado</span>`:''}
+      </span>
+      <label class="toggle"><input type="checkbox" data-id="${id}" ${checked?'checked':''}><span class="slider"></span></label>
+    </li>`;
+  }).join('');
+  $('#profesorResumen').textContent = `${quedan} de ${ids.length} se quedan hoy`;
+  $$('#profesorList input[type=checkbox]').forEach(cb=>{
+    cb.addEventListener('change', ()=>{
+      const id = cb.dataset.id;
+      update(ref(db, `attendance/${date}/${id}`), {
+        marcaProfesor: cb.checked, horaMarcaProfesor: new Date().toISOString()
+      });
+    });
+  });
+}
+
+/* =========================================================================
+   VISTA MONITORA
+   ========================================================================= */
+if(rol==='monitora'){
+  $('#monitoraDate').value = todayStr();
+  ensureListening(todayStr());
+  $('#monitoraDate').addEventListener('change', ()=>{ ensureListening($('#monitoraDate').value); renderMonitoraList(); });
+  let unsubMonitors = null;
+  function listenMonitors(date){
+    if(unsubMonitors) unsubMonitors();
+    unsubMonitors = onValue(ref(db,'monitors/'+date), snap=>{
+      $('#monitorsCount').value = snap.exists() ? snap.val() : '';
+    });
+  }
+  listenMonitors(todayStr());
+  $('#monitoraDate').addEventListener('change', ()=> listenMonitors($('#monitoraDate').value || todayStr()));
+  $('#monitorsCount').addEventListener('change', ()=>{
+    set(ref(db,'monitors/'+($('#monitoraDate').value || todayStr())), Number($('#monitorsCount').value)||0);
+  });
+}
+
+function renderMonitoraSemaforo(){
+  if(rol!=='monitora') return;
+  const date = $('#monitoraDate').value || todayStr();
+  const st = computeDayStats(date);
+  const color = semaforoColor(st.marcados);
+  const box = $('#monitoraSemaforoBox');
+  box.className = 'semaforo '+color;
+  $('#monitoraSemaforoTexto').textContent = color==='verde' ? 'Todo bajo control'
+    : color==='amarillo' ? 'Previsión alta de comensales' : 'Previsión muy alta, valora pedir refuerzo';
+  $('#monitoraSemaforoDetalle').textContent = `${st.marcados} niños marcados hoy por el profesorado`;
+  $('#monitoraBanner').innerHTML = color==='verde' ? '' :
+    `<div class="banner ${color}">⚠ Semáforo en ${color.toUpperCase()}: revisa si necesitas activar el protocolo.</div>`;
+  $('#btnProtocolo').disabled = (color==='verde');
+}
+
+if(rol==='monitora'){
+  $('#btnProtocolo').addEventListener('click', async ()=>{
+    const date = $('#monitoraDate').value || todayStr();
+    const st = computeDayStats(date);
+    const color = semaforoColor(st.marcados);
+    if(!confirm(`Se enviará un aviso por email a la AFA y a la escuela indicando ${st.marcados} niños marcados (nivel ${color.toUpperCase()}). ¿Confirmas?`)) return;
+    $('#protocoloStatus').textContent = 'Enviando...';
+    try{
+      await enviarProtocolo(date, st.marcados, color);
+      $('#protocoloStatus').textContent = 'Aviso enviado ✓';
+    }catch(e){
+      $('#protocoloStatus').textContent = 'Error: ' + e.message;
+    }
+    setTimeout(()=>$('#protocoloStatus').textContent='',4000);
+  });
+}
+
+function renderMonitoraList(){
+  const date = $('#monitoraDate').value || todayStr();
+  renderMonitoraSemaforo();
+  renderMonitoraAllergies();
+  const dayAtt = attendanceCache[date] || {};
+  const rows = [];
+  let marcados=0, confirmados=0, incidencias=0, pendientes=0;
+  for(const classId of Object.keys(students)){
+    const classStudents = students[classId];
+    for(const id of Object.keys(classStudents)){
+      const a = dayAtt[id];
+      if(a && a.marcaProfesor){
+        marcados++;
+        const s = classStudents[id];
+        const estado = a.confirmadoMonitora === true ? 'confirmado'
+          : a.confirmadoMonitora === false ? 'incidencia' : 'pendiente';
+        if(estado==='confirmado') confirmados++;
+        else if(estado==='incidencia') incidencias++;
+        else pendientes++;
+        rows.push({classId,id,s,a,estado});
+      }
+    }
+  }
+  $('#monitoraStats').innerHTML = `
+    <div class="stat"><div class="n">${marcados}</div><div class="l">Marcados por profes</div></div>
+    <div class="stat"><div class="n">${pendientes}</div><div class="l">Por revisar</div></div>
+    <div class="stat"><div class="n">${confirmados}</div><div class="l">Confirmados presentes</div></div>
+    <div class="stat"><div class="n">${incidencias}</div><div class="l">Incidencias (no vino)</div></div>`;
+
+  $('#monitoraList').innerHTML = rows.map(r=>`
+    <li>
+      <div class="who"><span class="name">${esc(r.s.nombre)} ${esc(r.s.apellidos||'')}</span>
+        <span class="small">(${esc(r.classId)})</span>
+        ${r.s.alergias ? `<span class="tag alergia">⚠ ${esc(r.s.alergias)}</span>`:''}
+        ${r.estado==='confirmado' ? `<span class="tag ok">Ha comido</span>`:''}
+        ${r.estado==='incidencia' ? `<span class="tag alergia">Incidencia${r.a.incidenciaNota ? ': '+esc(r.a.incidenciaNota) : ''}</span>`:''}
+      </div>
+      <div class="actions">
+        <button class="secondary btn-ok btn-confirma ${r.estado==='confirmado'?'on':''}" data-class="${esc(r.classId)}" data-id="${esc(r.id)}">✓ Ha comido</button>
+        <button class="secondary btn-bad btn-incidencia ${r.estado==='incidencia'?'on':''}" data-class="${esc(r.classId)}" data-id="${esc(r.id)}">✕ Incidencia</button>
+      </div>
+    </li>`).join('') || '<li class="small">Nadie marcado todavía.</li>';
+
+  $$('#monitoraList .btn-confirma').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      update(ref(db, `attendance/${date}/${btn.dataset.id}`), {
+        confirmadoMonitora: true, incidenciaNota: '', horaConfirmMonitora: new Date().toISOString()
+      });
+    });
+  });
+  $$('#monitoraList .btn-incidencia').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const nota = prompt('Motivo de la incidencia (opcional), ej. "avisó la familia, no viene hoy":', '') || '';
+      update(ref(db, `attendance/${date}/${btn.dataset.id}`), {
+        confirmadoMonitora: false, incidenciaNota: nota, horaConfirmMonitora: new Date().toISOString()
+      });
+    });
+  });
+}
+
+if(rol==='monitora'){
+  $('#btnAddExtra').addEventListener('click', async ()=>{
+    const nombre = prompt('Nombre del niño/a a añadir:');
+    if(!nombre) return;
+    const clase = prompt('Clase:', classesList[0]) || classesList[0];
+    const date = $('#monitoraDate').value || todayStr();
+    const newId = `EXTRA-${Date.now()}`;
+    await set(ref(db, `students/${newId}`), { id:newId, nombre, apellidos:'', clase, alergias:'', tipoPago:'esporadico', becado:false, becaImporte:0, activo:true, añadidoSobreLaMarcha:true });
+    await set(ref(db, `roster_by_clase/${clase}/${newId}`), true);
+    await update(ref(db, `attendance/${date}/${newId}`), { marcaProfesor:true, confirmadoMonitora:true, horaMarcaProfesor:new Date().toISOString() });
+  });
+}
+
+/* =========================================================================
+   VISTA TESORERÍA
+   Movimientos con cuenta (Menjador / Afa) y categoría, saldos por cuenta y
+   un único punto de subida de archivos (movimientos.json, extracto, cuentas oficiales).
+   ========================================================================= */
+let tesMovimientos = {};
+let tesSaldos = null;
+let tesResumen = null;
+let tesPage = 'resumen';
+let tesLimit = 100;
+const TES_PAGES = [['resumen','Resumen'],['movs','Movimientos'],['add','Añadir'],['import','Subir']];
+const KEY_OK = /^[^.$#\[\]\/]+$/;   // claves válidas en Firebase
+
+function tesCategoriaAuto(concepto){
+  return ''; // sin categorizar por ahora; se añadirá más adelante
+}
+
+function detectColTes(headerRow, keywords){
+  return headerRow.findIndex(h => keywords.some(k => String(h||'').toLowerCase().includes(k)));
+}
+
+function parseImporteEs(raw){
+  let s = String(raw==null?'':raw).trim();
+  if(!s) return NaN;
+  s = s.replace(/[€\s]/g,'');
+  const neg = /^-/.test(s) || /^\(.*\)$/.test(s);
+  s = s.replace(/^[-()]+|[)]+$/g,'');
+  if(s.includes(',') && s.includes('.')){
+    s = s.lastIndexOf(',') > s.lastIndexOf('.') ? s.replace(/\./g,'').replace(',','.') : s.replace(/,/g,'');
+  } else if(s.includes(',')){
+    s = s.replace(',','.');
+  }
+  const n = parseFloat(s);
+  if(isNaN(n)) return NaN;
+  return neg ? -Math.abs(n) : n;
+}
+
+function parseFechaEs(raw){
+  const s = String(raw||'').trim();
+  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if(m) return `${m[1]}-${m[2]}-${m[3]}`;
+  m = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/);
+  if(m){
+    let [_,d,mo,y]=m; if(y.length===2) y='20'+y;
+    return `${y}-${mo.padStart(2,'0')}-${d.padStart(2,'0')}`;
+  }
+  return '';
+}
+
+function parseCSVtext(text){
+  const sep = (text.split('\n')[0].split(';').length > text.split('\n')[0].split(',').length) ? ';' : ',';
+  return text.split(/\r?\n/).filter(l=>l.trim()!=='').map(l=>l.split(sep).map(c=>c.trim().replace(/^"|"$/g,'')));
+}
+
+const fmtFecha = f => { const m = String(f||'').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; };
+// El curso escolar empieza en septiembre: 2025-09 → curso 2025 (2025-26).
+function cursoDe(fecha){ const y=+String(fecha).slice(0,4), m=+String(fecha).slice(5,7); return m>=9 ? y : y-1; }
+function tesPeriodoOk(fecha, per){
+  if(!per) return true;
+  if(!/^\d{4}-\d{2}/.test(fecha)) return false;
+  if(per.startsWith('c:')) return cursoDe(fecha)===+per.slice(2);
+  return fecha.slice(0,7)===per.slice(2);
+}
+function barras(entries, total, color){
+  return entries.slice().sort((a,b)=>b[1]-a[1]).map(([n,v])=>{
+    const pct = total>0 ? Math.round(v/total*100) : 0;
+    return `<div class="bar-row">
+      <div class="row-between"><span class="bar-name">${esc(n)}</span><span class="small">${euro(v)} · ${pct}%</span></div>
+      <div class="bar"><i style="width:${pct}%;background:${color};"></i></div></div>`;
+  }).join('') || '<p class="small">Sin datos.</p>';
+}
+
+if(canAccess('tesoreria')){
+
+  /* ---- Navegación interna ---- */
+  $('#tesSeg').innerHTML = TES_PAGES.map(([id,l])=>`<button data-p="${id}">${l}</button>`).join('');
+  $$('#tesSeg button').forEach(b=>b.addEventListener('click', ()=>showTesPage(b.dataset.p)));
+  function showTesPage(p){
+    tesPage = p;
+    TES_PAGES.forEach(([id])=> $('#tesPage-'+id).classList.toggle('hidden', id!==p));
+    $('#tesFilters').classList.toggle('hidden', !(p==='resumen' || p==='movs'));
+    $$('#tesSeg button').forEach(b=>b.classList.toggle('on', b.dataset.p===p));
+    window.scrollTo({top:0});
+  }
+
+  /* ---- Datos en vivo ---- */
+  onValue(ref(db,'tesoreria/resumen'), snap=>{ tesResumen = snap.exists() ? snap.val() : null; renderResumenCurso(); });
+  onValue(ref(db,'tesoreria/saldos'), snap=>{ tesSaldos = snap.exists() ? snap.val() : null; renderTesSaldos(); renderTesSelects(); }, ()=>{});
+  onValue(ref(db,'tesoreria/movimientos'), snap=>{ tesMovimientos = snap.val() || {}; renderTesTodo(); });
+  $('#tesCursoSel').addEventListener('change', renderResumenCurso);
+  $('#tesFiltroCuenta').addEventListener('change', ()=>{ tesLimit=100; renderTesTodo(); });
+  $('#tesFiltroPeriodo').addEventListener('change', ()=>{ tesLimit=100; renderTesTodo(); });
+  $('#btnTesMas').addEventListener('click', ()=>{ tesLimit += 200; renderTesTodo(); });
+  $('#tesFecha').value = todayStr();
+
+  /* ---- Filtros ---- */
+  function tesCuentas(){
+    const s = new Set(Object.values(tesMovimientos).map(m=>m.cuenta).filter(Boolean));
+    if(tesSaldos) Object.entries(tesSaldos).forEach(([k,v])=>{ if(typeof v==='number') s.add(k); });
+    return [...s].sort();
+  }
+  function renderTesFiltros(){
+    const movs = Object.values(tesMovimientos);
+    const cuentas = tesCuentas();
+    const sinCuenta = movs.some(m=>!m.cuenta);
+    const fechas = movs.map(m=>String(m.fecha||'')).filter(f=>/^\d{4}-\d{2}/.test(f));
+    const cursos = [...new Set(fechas.map(cursoDe))].sort().reverse();
+    const meses = [...new Set(fechas.map(f=>f.slice(0,7)))].sort().reverse();
+    const selC = $('#tesFiltroCuenta'), selP = $('#tesFiltroPeriodo');
+    const curC = selC.value, curP = selP.value;
+    selC.innerHTML = '<option value="">Todas las cuentas</option>' + cuentas.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('') +
+      (sinCuenta && cuentas.length ? '<option value="__sin">Sin cuenta</option>' : '');
+    selP.innerHTML = '<option value="">Todo el periodo</option>' +
+      (cursos.length ? '<optgroup label="Curso escolar">' + cursos.map(c=>`<option value="c:${c}">Curso ${c}-${String(c+1).slice(2)}</option>`).join('') + '</optgroup>' : '') +
+      (meses.length ? '<optgroup label="Mes">' + meses.map(m=>`<option value="m:${m}">${m}</option>`).join('') + '</optgroup>' : '');
+    if([...selC.options].some(o=>o.value===curC)) selC.value = curC;
+    if([...selP.options].some(o=>o.value===curP)) selP.value = curP;
+  }
+  function renderTesSelects(){
+    const sel = $('#tesCuenta'); if(!sel) return;
+    const cur = sel.value;
+    sel.innerHTML = '<option value="">Sin cuenta</option>' + tesCuentas().map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('');
+    if([...sel.options].some(o=>o.value===cur)) sel.value = cur;
+    const cats = [...new Set(Object.values(tesMovimientos).map(m=>m.categoria).filter(Boolean))].sort();
+    $('#tesCategoriasList').innerHTML = cats.map(c=>`<option value="${esc(c)}">`).join('');
+  }
+  function tesFiltrados(){
+    const c = $('#tesFiltroCuenta').value, p = $('#tesFiltroPeriodo').value;
+    return Object.entries(tesMovimientos).filter(([id,m])=>{
+      if(c==='__sin'){ if(m.cuenta) return false; }
+      else if(c && m.cuenta!==c) return false;
+      return tesPeriodoOk(String(m.fecha||''), p);
+    });
+  }
+
+  /* ---- Pintado ---- */
+  function renderTesSaldos(){
+    const card = $('#sec-tes-saldos');
+    const entries = tesSaldos ? Object.entries(tesSaldos).filter(([k,v])=>typeof v==='number') : [];
+    if(!entries.length){ card.classList.add('hidden'); return; }
+    card.classList.remove('hidden');
+    const total = entries.reduce((s,[k,v])=>s+v,0);
+    $('#tesSaldos').innerHTML = entries.map(([k,v])=>`<div class="stat"><div class="n">${euro(v)}</div><div class="l">${esc(k)}</div></div>`).join('') +
+      (entries.length>1 ? `<div class="stat total"><div class="n">${euro(total)}</div><div class="l">Total</div></div>` : '');
+    $('#tesSaldosFecha').textContent = tesSaldos.actualizado ? 'Actualizado el '+fmtFecha(tesSaldos.actualizado) : '';
+  }
+
+  function renderTesResumenMovs(rows){
+    let ing=0, gas=0, traspasos=0; const ci={}, cg={};
+    // Con "Todas las cuentas", los traspasos entre cuentas propias se anulan entre sí: no son ingreso ni gasto real.
+    const sinTraspasos = !$('#tesFiltroCuenta').value;
+    rows.forEach(([id,m])=>{
+      const v = Number(m.importe)||0, cat = m.categoria || 'Sin categoría';
+      if(sinTraspasos && /traspaso/i.test(cat)){ if(v>0) traspasos+=v; return; }
+      if(v>=0){ ing+=v; ci[cat]=(ci[cat]||0)+v; } else { gas+=-v; cg[cat]=(cg[cat]||0)-v; }
+    });
+    $('#tesNota').textContent = traspasos>0 ? `No se cuentan los traspasos entre cuentas propias (${euro(traspasos)}). Elige una cuenta para verlos.` : '';
+    const bal = ing-gas;
+    $('#tesStats').innerHTML = `
+      <div class="stat"><div class="n">${euro(ing)}</div><div class="l">Ingresos</div></div>
+      <div class="stat"><div class="n">${euro(gas)}</div><div class="l">Gastos</div></div>
+      <div class="stat"><div class="n" style="color:${bal>=0?'var(--emerald)':'var(--rose)'}">${bal>=0?'+':''}${euro(bal)}</div><div class="l">Balance</div></div>`;
+    $('#tesCatIngresos').innerHTML = barras(Object.entries(ci), ing, 'var(--emerald)');
+    $('#tesCatGastos').innerHTML = barras(Object.entries(cg), gas, 'var(--rose)');
+  }
+
+  function renderTesLista(rows){
+    rows.sort((a,b)=> String(b[1].fecha||'').localeCompare(String(a[1].fecha||'')));
+    $('#tesMovsCount').textContent = rows.length ? `${rows.length}` : '';
+    $('#tesList').innerHTML = rows.slice(0,tesLimit).map(([id,m])=>{
+      const v = Number(m.importe)||0;
+      const titulo = m.concepto || m.categoria || 'Sin concepto';
+      const meta = [fmtFecha(m.fecha), m.cuenta, (m.concepto && m.categoria) ? m.categoria : ''].filter(Boolean).join(' · ');
+      return `<li class="mov">
+        <div><div class="mc">${esc(titulo)}</div><div class="small">${esc(meta)}</div></div>
+        <div class="imp ${v>=0?'pos':'neg'}">${v>=0?'+':''}${euro(v)}</div>
+        <button class="secondary sm tes-del" data-id="${esc(id)}" aria-label="Borrar movimiento">✕</button>
+      </li>`;
+    }).join('') || '<li class="small">Sin movimientos para este filtro.</li>';
+    $('#btnTesMas').classList.toggle('hidden', rows.length<=tesLimit);
+  }
+  $('#tesList').addEventListener('click', async e=>{
+    const b = e.target.closest('.tes-del'); if(!b) return;
+    if(!confirm('¿Borrar este movimiento?')) return;
+    await remove(ref(db,'tesoreria/movimientos/'+b.dataset.id));
+  });
+
+  function renderTesTodo(){
+    renderTesFiltros();
+    renderTesSelects();
+    const rows = tesFiltrados();
+    renderTesResumenMovs(rows);
+    renderTesLista(rows.slice());
+  }
+
+  function renderResumenCurso(){
+    const card = $('#sec-tes-resumen');
+    if(!tesResumen || !tesResumen.cursos || !tesResumen.cursos.length){ card.classList.add('hidden'); return; }
+    card.classList.remove('hidden');
+    const sel = $('#tesCursoSel');
+    const cur = sel.value && tesResumen.cursos.includes(sel.value) ? sel.value : (tesResumen.actual || tesResumen.cursos[tesResumen.cursos.length-1]);
+    if(sel.innerHTML==='') sel.innerHTML = tesResumen.cursos.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('');
+    sel.value = cur;
+    const dc = (tesResumen.datos && tesResumen.datos[cur]) || {i:[],g:[]};
+    const ti = (dc.i||[]).reduce((s,x)=>s+x.v,0), tg = (dc.g||[]).reduce((s,x)=>s+x.v,0);
+    $('#tesResumenStats').innerHTML = `
+      <div class="stat"><div class="n">${euro(ti)}</div><div class="l">Ingresos del curso</div></div>
+      <div class="stat"><div class="n">${euro(tg)}</div><div class="l">Gastos del curso</div></div>
+      <div class="stat"><div class="n" style="color:${ti-tg>=0?'var(--emerald)':'var(--rose)'}">${ti-tg>=0?'+':''}${euro(ti-tg)}</div><div class="l">Balance</div></div>`;
+    $('#tesResumenIngresos').innerHTML = barras((dc.i||[]).map(x=>[x.n,x.v]), ti, 'var(--emerald)');
+    $('#tesResumenGastos').innerHTML = barras((dc.g||[]).map(x=>[x.n,x.v]), tg, 'var(--rose)');
+  }
+
+  /* ---- Añadir a mano ---- */
+  $('#btnTesAdd').addEventListener('click', async ()=>{
+    const st = $('#tesAddStatus');
+    const fecha = $('#tesFecha').value, concepto = $('#tesConcepto').value.trim();
+    const tipo = $('#tesTipo').value, importeAbs = Number($('#tesImporte').value);
+    const cuenta = $('#tesCuenta').value, categoria = $('#tesCategoria').value.trim();
+    if(!fecha || !concepto || !(importeAbs>0)){ st.textContent='Rellena fecha, concepto e importe.'; return; }
+    const importe = tipo==='gasto' ? -Math.abs(importeAbs) : Math.abs(importeAbs);
+    try{
+      await set(push(ref(db,'tesoreria/movimientos')), { fecha, concepto, importe, categoria: categoria || tesCategoriaAuto(concepto), cuenta, origen:'manual', creado: new Date().toISOString() });
+      st.textContent='Movimiento añadido ✓'; $('#tesConcepto').value=''; $('#tesImporte').value=''; $('#tesCategoria').value='';
+    }catch(e){ st.textContent='Error: '+(e.code||e.message); }
+    setTimeout(()=>st.textContent='',2500);
+  });
+
+  /* ---- Subir archivo: se detecta el tipo ---- */
+  $('#fileTes').addEventListener('change', async e=>{
+    const file = e.target.files[0]; if(!file) return;
+    const box = $('#importPreview');
+    box.innerHTML = '<p class="small">Leyendo archivo…</p>';
+    try{
+      if(/\.(json|html?)$/i.test(file.name)) await previewCuentasArchivo(file, box);
+      else await previewExtracto(file, box);
+    }catch(err){
+      box.innerHTML = `<div class="auth-error">No se pudo leer el archivo: ${esc(err.message||err)}</div>`;
+    }
+  });
+
+  function resetSubida(box){ setTimeout(()=>{ box.innerHTML=''; $('#fileTes').value=''; }, 1800); }
+
+  async function previewCuentasArchivo(file, box){
+    const raw = await file.text();
+    let data = null;
+    try{ data = JSON.parse(raw); }
+    catch(e){
+      const m = raw.match(/const D\s*=\s*(\{[\s\S]*?\});/);   // HTML de Cuentas Transparentes
+      if(m){ try{ data = JSON.parse(m[1]); }catch(_){} }
+    }
+    if(data && Array.isArray(data.movimientos)) return previewMovimientosJson(data, box);
+    if(data && Array.isArray(data.cursos) && data.datos && typeof data.datos==='object') return previewResumenOficial(data, box);
+    box.innerHTML = `<div class="auth-error">No reconozco este archivo (${esc(file.name)}). Debe ser movimientos.json (con "movimientos" y "saldos") o las cuentas oficiales (con "cursos" y "datos").</div>`;
+  }
+
+  function previewMovimientosJson(data, box){
+    const movs = data.movimientos;
+    const ok = movs.filter(m=> m && typeof m.id==='string' && KEY_OK.test(m.id) && /^\d{4}-\d{2}-\d{2}$/.test(m.fecha||'') && Number.isFinite(Number(m.importe)));
+    if(!ok.length){ box.innerHTML = '<div class="auth-error">El archivo no contiene movimientos válidos (id, fecha AAAA-MM-DD e importe).</div>'; return; }
+    const nuevos = ok.filter(m=> !(m.id in tesMovimientos));
+    const fechas = ok.map(m=>m.fecha).sort();
+    const porCuenta = {}; ok.forEach(m=>{ const c=m.cuenta||'Sin cuenta'; porCuenta[c]=(porCuenta[c]||0)+1; });
+    const saldos = {};
+    if(data.saldos && typeof data.saldos==='object'){
+      Object.entries(data.saldos).forEach(([k,v])=>{ if(KEY_OK.test(k) && Number.isFinite(Number(v))) saldos[k]=Number(v); });
+    }
+    const haySaldos = Object.keys(saldos).length>0;
+    box.innerHTML = `
+      <div class="sync-ok"><strong>movimientos.json reconocido</strong><br>
+        <span class="small" style="color:inherit;">${ok.length} movimientos válidos de ${movs.length}
+        (${fmtFecha(fechas[0])} → ${fmtFecha(fechas[fechas.length-1])}) · <strong>${nuevos.length} nuevos</strong>, ${ok.length-nuevos.length} ya guardados (no se tocan).
+        Por cuenta: ${Object.entries(porCuenta).map(([c,n])=>`${esc(c)} ${n}`).join(' · ')}.</span></div>
+      ${haySaldos ? `<div class="grid-stats">${Object.entries(saldos).map(([k,v])=>`<div class="stat"><div class="n">${euro(v)}</div><div class="l">Saldo ${esc(k)}${data.actualizado?' ('+fmtFecha(data.actualizado)+')':''}</div></div>`).join('')}</div>` : ''}
+      <div class="row"><button id="btnConfirmarMovs" ${(!nuevos.length && !haySaldos)?'disabled':''}>${nuevos.length ? `Guardar ${nuevos.length} movimientos nuevos${haySaldos?' y los saldos':''}` : 'Actualizar saldos'}</button>
+      <span id="importStatusTes" class="small"></span></div>`;
+    $('#btnConfirmarMovs').addEventListener('click', async ()=>{
+      const st = $('#importStatusTes'), btn = $('#btnConfirmarMovs');
+      btn.disabled = true;
+      try{
+        const now = new Date().toISOString();
+        for(let i=0; i<nuevos.length; i+=500){
+          const payload = {};
+          nuevos.slice(i,i+500).forEach(m=>{
+            payload['tesoreria/movimientos/'+m.id] = { fecha:m.fecha, cuenta:m.cuenta||'', importe:Number(m.importe), categoria:m.categoria||'', origen:'json', creado:now };
+          });
+          st.textContent = `Guardando… ${Math.min(i+500,nuevos.length)} de ${nuevos.length}`;
+          await update(ref(db), payload);
+        }
+        if(haySaldos){
+          const s = {...saldos}; if(data.actualizado) s.actualizado = String(data.actualizado);
+          await set(ref(db,'tesoreria/saldos'), s);
+        }
+        st.textContent = 'Guardado ✓';
+        resetSubida(box);
+      }catch(err){
+        btn.disabled = false;
+        st.textContent = 'Error: '+(err.code||'')+' '+(err.message||err);
+      }
+    });
+  }
+
+  function previewResumenOficial(data, box){
+    if(rol!=='admin'){ box.innerHTML = '<div class="auth-error">Las cuentas oficiales del curso solo las puede cargar Administración.</div>'; return; }
+    box.innerHTML = `
+      <div class="sync-ok"><strong>Cuentas oficiales reconocidas</strong><br>
+        <span class="small" style="color:inherit;">${data.cursos.length} cursos (${data.cursos.map(esc).join(', ')}). Sustituyen a las cuentas oficiales guardadas.</span></div>
+      <div class="row" style="margin-top:.6rem;"><button id="btnConfirmarResumen">Sincronizar cuentas</button><span id="importStatusTes" class="small"></span></div>`;
+    $('#btnConfirmarResumen').addEventListener('click', async ()=>{
+      const st = $('#importStatusTes');
+      st.textContent = 'Guardando…';
+      try{ await set(ref(db,'tesoreria/resumen'), data); st.textContent = 'Sincronizado ✓'; resetSubida(box); }
+      catch(err){ st.textContent = 'Error: '+(err.code||err.message); }
+    });
+  }
+
+  async function previewExtracto(file, box){
+    let rows;
+    if(/\.(xlsx|xls)$/i.test(file.name)){
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf, {type:'array', cellDates:true});
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const p2 = n => String(n).padStart(2,'0');
+      rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:''})
+        .map(r=>r.map(c=> (c && typeof c.getFullYear==='function') ? `${p2(c.getDate())}/${p2(c.getMonth()+1)}/${c.getFullYear()}` : (c==null?'':String(c))));
+    } else {
+      rows = parseCSVtext(await file.text());
+    }
+    if(rows.length < 2){ box.innerHTML = '<p class="small">No se encontraron filas de datos.</p>'; return; }
+    const header = rows[0];
+    const idxFecha = detectColTes(header, ['fecha','data']);
+    const idxConcepto = detectColTes(header, ['concepto','concepte','descrip']);
+    const idxImporte = detectColTes(header, ['importe','import']);
+    if(idxFecha<0 || idxConcepto<0 || idxImporte<0){
+      box.innerHTML = '<div class="auth-error">No se reconocen las columnas de fecha, concepto e importe. Cabecera encontrada: '+esc(header.join(' · '))+'</div>';
+      return;
+    }
+    const importRows = rows.slice(1).map(r=>({ fecha: parseFechaEs(r[idxFecha]), concepto: String(r[idxConcepto]||'').trim(), importe: parseImporteEs(r[idxImporte]) }))
+      .filter(r=>r.fecha && r.concepto && !isNaN(r.importe));
+    const validas = importRows.length, totales = rows.length-1;
+    box.innerHTML = `
+      <p class="small">${validas} de ${totales} filas reconocidas. Revisa antes de guardar:</p>
+      <div style="max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:12px;">
+        <table style="font-size:.82rem;"><thead><tr><th>Fecha</th><th>Concepto</th><th style="text-align:right;">Importe</th></tr></thead>
+        <tbody>${importRows.slice(0,50).map(r=>`<tr><td>${r.fecha}</td><td>${esc(r.concepto)}</td><td style="text-align:right;">${euro(r.importe)}</td></tr>`).join('')}</tbody></table>
+      </div>
+      ${validas>50?`<p class="small">Mostrando las primeras 50 de ${validas}.</p>`:''}
+      <div style="margin-top:.6rem;"><label class="small">Cuenta de este extracto</label>
+        <select id="tesImportCuenta"><option value="">Sin cuenta</option>${tesCuentas().map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select></div>
+      <div class="row" style="margin-top:.6rem;"><button id="btnConfirmarImport" ${validas?'':'disabled'}>Guardar estos ${validas} movimientos</button>
+      <span id="importStatusTes" class="small"></span></div>`;
+    $('#btnConfirmarImport').addEventListener('click', async ()=>{
+      const st = $('#importStatusTes'); st.textContent = 'Guardando…';
+      const cuenta = $('#tesImportCuenta').value;
+      try{
+        const payload = {};
+        importRows.forEach(r=>{
+          const key = push(ref(db,'tesoreria/movimientos')).key;
+          payload['tesoreria/movimientos/'+key] = { ...r, cuenta, categoria: tesCategoriaAuto(r.concepto), origen:'csv', creado: new Date().toISOString() };
+        });
+        await update(ref(db), payload);
+        st.textContent = 'Guardado ✓'; resetSubida(box);
+      }catch(err){ st.textContent = 'Error: '+(err.code||err.message); }
+    });
+  }
+
+  showTesPage('resumen');
+}
+
+/* =========================================================================
+   VISTA ADMIN
+   ========================================================================= */
+if(rol==='admin'){
+  $('#adminDate').value = todayStr();
+  ensureListening(todayStr());
+  $('#adminDate').addEventListener('change', ()=>{ ensureListening($('#adminDate').value); renderAdminDayStats(); });
+  $('#adminMonth').value = todayStr().slice(0,7);
+  $('#adminMonth').addEventListener('change', renderMonthStats);
+  renderMonthStats();
+}
+
+function renderEnlaces(){
+  const sel=$('#rolClase'); if(!sel) return;
+  const cur=sel.value;
+  sel.innerHTML=classesList.map(c=>`<option value="${c}">${c}</option>`).join('');
+  if(cur) sel.value=cur;
+}
+
+/* ---------------- Usuarios y roles (solo admin) ---------------- */
+if(rol==='admin'){
+  onValue(ref(db,'roles'), snap=>{
+    const data=snap.val()||{};
+    $('#rolesList').innerHTML=Object.entries(data).map(([uid,v])=>{
+      const r=typeof v==='string'?v:((v&&v.rol)||'?');
+      const c=(v&&typeof v==='object'&&v.clase)?' · '+v.clase:'';
+      return `<div class="copyrow"><span class="small"><strong>${r}${c}</strong><br>${uid}</span><button class="danger rol-del" data-uid="${uid}">✕</button></div>`;
+    }).join('') || '<p class="small">Sin roles asignados.</p>';
+    const rc=$('#rolesCount'); if(rc) rc.textContent = Object.keys(data).length ? `${Object.keys(data).length}` : '';
+    $$('#rolesList .rol-del').forEach(b=>b.addEventListener('click',async()=>{
+      if(b.dataset.uid===auth.currentUser?.uid){ alert('No puedes quitarte tu propio rol de administración.'); return; }
+      if(!confirm('¿Quitar este rol?')) return;
+      await remove(ref(db,'roles/'+b.dataset.uid));
+    }));
+  });
+  async function crearCuenta(usuario, password, tipo, clase){
+    const email = toLoginEmail(usuario);
+    const sec = initializeApp(window.FIREBASE_CONFIG, 'sec'+Date.now()+Math.floor(Math.random()*1000));
+    try{
+      const sAuth = getAuth(sec);
+      const cred = await createUserWithEmailAndPassword(sAuth, email, password);
+      await signOut(sAuth);
+      await set(ref(db,'roles/'+cred.user.uid), tipo==='profesor' ? {rol:'profesor', clase} : tipo);
+      return {email, uid:cred.user.uid};
+    } finally { try{ await deleteApp(sec); }catch(_){} }
+  }
+  function msgErrorCuenta(e){
+    const c=e.code||'';
+    if(c==='auth/email-already-in-use') return 'ese usuario ya existe';
+    if(c==='auth/weak-password') return 'contraseña demasiado corta (mín. 6)';
+    if(c==='auth/invalid-email') return 'usuario no válido';
+    if(c==='auth/operation-not-allowed') return 'el acceso con correo/contraseña no está habilitado';
+    return (c||'')+' '+(e.message||e);
+  }
+  function passAleatoria(n=8){
+    const abc='abcdefghjkmnpqrstuvwxyz23456789'; const a=new Uint32Array(n); crypto.getRandomValues(a);
+    return Array.from(a,x=>abc[x%abc.length]).join('');
+  }
+  $('#btnCrearCuenta').addEventListener('click', async ()=>{
+    const st=$('#cuentaStatus'); const user=$('#newUser').value.trim(); const pass=$('#newPass').value;
+    const tipo=$('#rolTipo').value; const clase=$('#rolClase').value;
+    if(!user||!pass){ st.textContent='Escribe usuario y contraseña.'; return; }
+    if(pass.length<6){ st.textContent='La contraseña debe tener al menos 6 caracteres.'; return; }
+    st.textContent='Creando…'; $('#btnCrearCuenta').disabled=true;
+    try{
+      await crearCuenta(user,pass,tipo,clase);
+      st.textContent=`Cuenta creada ✓  Usuario: ${normUser(user)}  Contraseña: ${pass}`;
+      $('#newUser').value=''; $('#newPass').value='';
+    }catch(e){ st.textContent='Error: '+msgErrorCuenta(e); }
+    $('#btnCrearCuenta').disabled=false;
+  });
+  const CUENTAS_PRUEBA=[['I3 Infantil','i3'],['I4 Infantil','i4'],['I5 Infantil','i5'],['1r Primària','1r'],['2n Primària','2n'],['3r Primària','3r'],['4t Primària','4t'],['5è Primària','5e'],['6è Primària','6e']];
+  $('#btnCrearTodas').addEventListener('click', async ()=>{
+    if(!confirm('Se crearán 10 cuentas: una por clase (usuarios i3, i4, i5, 1r, 2n, 3r, 4t, 5e, 6e) y la monitora (flor), con contraseñas aleatorias que verás una sola vez. ¿Continuar?')) return;
+    const st=$('#cuentaStatus'), box=$('#cuentasResultado'); $('#btnCrearTodas').disabled=true;
+    const lines=[];
+    const lista=[...CUENTAS_PRUEBA.map(([clase,u])=>({u,clase,tipo:'profesor'})), {u:'flor',clase:'',tipo:'monitora'}];
+    for(let i=0;i<lista.length;i++){
+      const it=lista[i]; const pass=passAleatoria(); st.textContent=`Creando ${i+1} de ${lista.length}…`;
+      try{
+        await crearCuenta(it.u,pass,it.tipo,it.clase);
+        lines.push(`${it.u} · ${pass} · ${it.tipo==='profesor'?'profesorado '+it.clase:'monitora'}`);
+      }catch(e){ lines.push(`${it.u} · NO CREADA: ${msgErrorCuenta(e)}`); }
+    }
+    box.value=lines.join('\n'); box.classList.remove('hidden'); $('#btnCopiarCuentas').classList.remove('hidden');
+    st.textContent='Terminado. Guarda esta lista ahora: las contraseñas no se vuelven a mostrar.';
+    $('#btnCrearTodas').disabled=false;
+  });
+  $('#btnCopiarCuentas').addEventListener('click',()=>{
+    navigator.clipboard.writeText($('#cuentasResultado').value).then(()=>{ $('#cuentaStatus').textContent='Lista copiada ✓'; },()=>{ $('#cuentasResultado').select(); });
+  });
+  $('#rolTipo').addEventListener('change',()=>{ $('#rolClaseBox').classList.toggle('hidden',$('#rolTipo').value!=='profesor'); });
+  $('#btnGuardarRol').addEventListener('click',async()=>{
+    const uid=$('#rolUid').value.trim(); const tipo=$('#rolTipo').value;
+    if(!uid){ $('#rolStatus').textContent='Introduce el UID.'; return; }
+    const val = tipo==='profesor' ? {rol:'profesor', clase:$('#rolClase').value} : tipo;
+    try{ await set(ref(db,'roles/'+uid),val); $('#rolStatus').textContent='Guardado ✓'; $('#rolUid').value=''; }
+    catch(e){ $('#rolStatus').textContent='Error: '+e.message; }
+    setTimeout(()=>$('#rolStatus').textContent='',2500);
+  });
+}
+
+function renderAdminClassFilter(){
+  const opts = classesList.map(c=>`<option value="${c}">${c}</option>`).join('');
+  $('#adminClassFilter').innerHTML = `<option value="">— Todas las clases —</option>` + opts;
+}
+if(rol==='admin'){
+  $('#adminClassFilter').addEventListener('change', renderAdminStudentsTable);
+  $('#adminSearch').addEventListener('input', renderAdminStudentsTable);
+  const lst = $('#adminStudentsList');
+  lst.addEventListener('change', async e=>{
+    const card = e.target.closest('.stu'); if(!card) return;
+    try{
+      await update(ref(db, `students/${card.dataset.id}`), {
+        alergias: card.querySelector('.f-alergias').value,
+        tipoPago: card.querySelector('.f-pago').value,
+        becado: card.querySelector('.f-becado').checked,
+        becaImporte: Number(card.querySelector('.f-becaImporte').value)||0
+      });
+      card.classList.add('saved'); setTimeout(()=>card.classList.remove('saved'),900);
+    }catch(err){ alert('No se pudo guardar: '+(err.code||err.message)); }
+  });
+  lst.addEventListener('click', async e=>{
+    const b = e.target.closest('.f-borrar'); if(!b) return;
+    const card = b.closest('.stu');
+    if(!confirm('¿Borrar a este alumno de la lista?')) return;
+    await remove(ref(db, `students/${card.dataset.id}`));
+    await remove(ref(db, `roster_by_clase/${card.dataset.class}/${card.dataset.id}`));
+  });
+}
+
+/* ---------------- Sincronización con matrícula oficial ---------------- */
+function normName(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();}
+async function syncOfficialRoster(){
+  const snap=await get(ref(db,'students'));
+  const current=snap.exists()?snap.val():{};
+  const byName={};
+  for(const [oldId,s] of Object.entries(current)){
+    const key=normName((s.nombre||'')+' '+(s.apellidos||''));
+    if(key && !byName[key]) byName[key]={oldId,s};
+  }
+
+  const attendanceSnap=await get(ref(db,'attendance'));
+  const attendance=attendanceSnap.exists()?attendanceSnap.val():{};
+  const payload={};
+  const usedOld=new Set();
+
+  for(const o of OFFICIAL_STUDENTS){
+    const found = current[o.id]
+      ? {oldId:o.id,s:current[o.id]}
+      : byName[normName(o.nombre+' '+(o.apellidos||''))];
+    const existing=found?.s||{};
+    payload[`students/${o.id}`]={
+      ...existing,
+      ...o,
+      id:o.id,
+      activo:existing.activo!==false,
+      origen:'matricula-2026-2027'
+    };
+    payload[`roster_by_clase/${o.clase}/${o.id}`]=true;
+
+    if(found && found.oldId!==o.id){
+      usedOld.add(found.oldId);
+      for(const [date,byStudent] of Object.entries(attendance)){
+        const oldAtt=byStudent?.[found.oldId];
+        if(oldAtt) payload[`attendance/${date}/${o.id}`]=oldAtt;
+        if(oldAtt) payload[`attendance/${date}/${found.oldId}`]=null;
+      }
+      payload[`students/${found.oldId}`]=null;
+      if(existing.clase) payload[`roster_by_clase/${existing.clase}/${found.oldId}`]=null;
+    } else if(existing.clase && existing.clase!==o.clase){
+      payload[`roster_by_clase/${existing.clase}/${o.id}`]=null;
+    }
+  }
+
+  // Mantener alumnos adicionales ya existentes; no se borran automáticamente.
+  const extras=Object.entries(current).filter(([id,s])=>
+    !usedOld.has(id) && !OFFICIAL_STUDENTS.some(o=>o.id===id)
+  );
+
+  payload['config/classes']=CLASSES_DEFAULT;
+  await update(ref(db),payload);
+  $('#syncOfficialStatus').textContent=`Sincronizados ${OFFICIAL_STUDENTS.length}. Extras conservados: ${extras.length}.`;
+}
+if(rol==='admin') $('#btnSyncOfficial').addEventListener('click',async()=>{
+  const st=$('#syncOfficialStatus');
+  const f=$('#fileOfficial').files[0];
+  if(!f){ st.textContent='Primero elige el archivo JSON del alumnado.'; return; }
+  let data;
+  try{ data=JSON.parse(await f.text()); }catch(e){ st.textContent='El archivo no es un JSON válido.'; return; }
+  const okClases=new Set(CLASSES_DEFAULT);
+  const bad=!Array.isArray(data)||data.length===0||data.some(o=>!o||!/^ALU-\d{4}$/.test(o.id||'')||!o.nombre||!okClases.has(o.clase));
+  if(bad){ st.textContent='El archivo no tiene el formato esperado (id ALU-0000, nombre, clase oficial).'; return; }
+  if(!confirm(`Se sincronizarán ${data.length} alumnos y las ${CLASSES_DEFAULT.length} clases oficiales. Se conservarán alergias, pagos y becas existentes cuando se encuentre el mismo alumno. ¿Continuar?`)) return;
+  OFFICIAL_STUDENTS=data;
+  st.textContent='Sincronizando…';
+  try{await syncOfficialRoster();}catch(e){st.textContent='Error: '+e.message;}
+});
+
+/* ---------------- Import Excel/CSV ---------------- */
+function detectCol(headerRow, keywords){
+  return headerRow.findIndex(h => keywords.some(k => String(h).toLowerCase().includes(k)));
+}
+async function importRows(rows){
+  if(rows.length < 2){ $('#importStatus').textContent = 'No se encontraron filas de datos.'; return; }
+  const header = rows[0];
+  const idxId = detectCol(header, ['id','alumnoid','alumno id']);
+  const idxNombre = detectCol(header, ['nombre','alumno','niño']);
+  const idxApellidos = detectCol(header, ['apellidos','apellido']);
+  const idxClase = detectCol(header, ['clase','curso']);
+  const idxAlergias = detectCol(header, ['alerg','restric']);
+  const idxPago = detectCol(header, ['pago','tipo']);
+  const idxBecado = detectCol(header, ['becad','beca']);
+  const idxBecaImporte = detectCol(header, ['importe','descuento']);
+  let count=0;
+
+  const existingSnap=await get(ref(db,'students'));
+  const existing=existingSnap.exists()?existingSnap.val():{};
+  let nextNum=Object.keys(existing).reduce((max,id)=>{
+    const m=String(id).match(/^ALU-(\d{4})$/); return m?Math.max(max,Number(m[1])):max;
+  },0)+1;
+
+  for(let i=1;i<rows.length;i++){
+    const r = rows[i];
+    if(!r || !r[idxNombre]) continue;
+    const clase = String(idxClase>=0 ? r[idxClase] : classesList[0]).trim() || classesList[0];
+    const becadoRaw = idxBecado>=0 ? String(r[idxBecado]).toLowerCase() : '';
+    const becado = ['si','sí','yes','true','1','x'].includes(becadoRaw.trim());
+    const idRaw = idxId>=0 ? String(r[idxId]||'').trim() : '';
+    const id = /^ALU-\d{4}$/.test(idRaw) ? idRaw : `ALU-${String(nextNum++).padStart(4,'0')}`;
+    const data = {
+      id,
+      nombre: String(r[idxNombre]).trim(),
+      apellidos: idxApellidos>=0 ? String(r[idxApellidos]||'').trim() : '',
+      clase,
+      alergias: idxAlergias>=0 ? String(r[idxAlergias]||'').trim() : '',
+      tipoPago: idxPago>=0 ? String(r[idxPago]).toLowerCase().trim() || 'mensual' : 'mensual',
+      becado,
+      becaImporte: becado && idxBecaImporte>=0 ? Number(r[idxBecaImporte])||0 : 0,
+      activo: true
+    };
+    if(!classesList.includes(clase)) classesList.push(clase);
+    const claseAnterior = existing[id]?.clase;
+    await set(ref(db, `students/${id}`), data);
+    await set(ref(db, `roster_by_clase/${clase}/${id}`), true);
+    if(claseAnterior && claseAnterior!==clase) await remove(ref(db, `roster_by_clase/${claseAnterior}/${id}`));
+    count++;
+  }
+  await set(ref(db,'config/classes'), classesList);
+  $('#importStatus').textContent = `Importados ${count} alumnos.`;
+}
+if(rol==='admin'){
+  $('#fileImport').addEventListener('change', async (e)=>{
+    const file = e.target.files[0]; if(!file) return;
+    $('#importStatus').textContent = 'Leyendo archivo...';
+    const buf = await file.arrayBuffer();
+    const wb = XLSX.read(buf, {type:'array'});
+    const sheet = wb.Sheets[wb.SheetNames[0]];
+    const rows = XLSX.utils.sheet_to_json(sheet, {header:1, defval:''});
+    await importRows(rows);
+  });
+  $('#btnPasteCSV').addEventListener('click', ()=>{
+    $('#csvPasteArea').classList.toggle('hidden');
+    $('#btnImportPaste').classList.toggle('hidden');
+  });
+  $('#btnImportPaste').addEventListener('click', async ()=>{
+    const text = $('#csvPasteArea').value.trim(); if(!text) return;
+    const rows = text.split('\n').map(line=>line.split(','));
+    await importRows(rows);
+  });
+  $('#btnGuardarPrecios').addEventListener('click', async ()=>{
+    const nuevo = {
+      esporadico: Number($('#precioEsporadico').value)||0,
+      medioMes: Number($('#precioMedioMes').value)||0,
+      mesEntero: Number($('#precioMesEntero').value)||0
+    };
+    await set(ref(db,'config/precios'), nuevo);
+    $('#preciosStatus').textContent = 'Guardado ✓';
+    setTimeout(()=>$('#preciosStatus').textContent='',1500);
+  });
+  $('#btnGuardarClases').addEventListener('click', async ()=>{
+    const lines = $('#classesEditor').value.split('\n').map(l=>l.trim()).filter(Boolean);
+    await set(ref(db,'config/classes'), lines);
+  });
+}
+
+function renderAdminStudentsTable(){
+  if(rol!=='admin') return;
+  const lst = $('#adminStudentsList');
+  // No repintar mientras se está escribiendo en una ficha
+  if(document.activeElement && lst.contains(document.activeElement)) return;
+  const filter = $('#adminClassFilter').value;
+  const q = normName($('#adminSearch').value || '');
+  const cards = [];
+  for(const classId of Object.keys(students)){
+    if(filter && classId!==filter) continue;
+    for(const [id,s] of Object.entries(students[classId]||{})){
+      if(q && !normName((s.nombre||'')+' '+(s.apellidos||'')).includes(q)) continue;
+      cards.push(`<div class="stu" data-class="${esc(classId)}" data-id="${esc(id)}">
+        <div class="stu-head">
+          <div><div class="name">${esc(s.nombre)} ${esc(s.apellidos||'')}</div><div class="small">${esc(classId)} · ${esc(s.id||id)}</div></div>
+          <button class="secondary sm f-borrar" aria-label="Borrar alumno">✕</button>
+        </div>
+        <div class="stu-fields">
+          <label class="fld"><span>Alergias</span><input class="f-alergias" value="${esc(s.alergias||'')}"></label>
+          <label class="fld"><span>Pago</span><select class="f-pago">
+            <option value="mensual" ${s.tipoPago==='mensual'?'selected':''}>Mensual</option>
+            <option value="quincena" ${s.tipoPago==='quincena'?'selected':''}>Quincena</option>
+            <option value="esporadico" ${s.tipoPago==='esporadico'?'selected':''}>Esporádico</option>
+          </select></label>
+          <label class="fld"><span>Beca (€)</span><input type="number" class="f-becaImporte" value="${s.becaImporte||0}"></label>
+          <label class="fld chk"><input type="checkbox" class="f-becado" ${s.becado?'checked':''}><span>Becado</span></label>
+        </div>
+      </div>`);
+    }
+  }
+  lst.innerHTML = cards.join('') || '<p class="small">Sin alumnos. Importa una lista en la sección de abajo.</p>';
+  const ac = $('#alumnosCount'); if(ac) ac.textContent = cards.length ? `${cards.length} alumnos` : '';
+}
+
+/* ---------------- Panel del día + semáforo + alarma ---------------- */
+let chartDay=null;
+function computeDayStats(date){
+  const dayAtt = attendanceCache[date] || {};
+  let marcados=0, confirmados=0, ingresoEsporadicosBecados=0, ingresoEsporadicosNoBecados=0;
+  const porClase = {};
+  for(const classId of Object.keys(students)){
+    let m=0,c=0;
+    for(const [id,s] of Object.entries(students[classId]||{})){
+      const a = dayAtt[id];
+      if(a && a.marcaProfesor){
+        m++; marcados++;
+        if(a.confirmadoMonitora===true){
+          c++; confirmados++;
+          if(s.tipoPago==='esporadico'){
+            const precio = Math.max(0, (precios.esporadico||0) - (s.becado?(s.becaImporte||0):0));
+            if(s.becado) ingresoEsporadicosBecados += precio; else ingresoEsporadicosNoBecados += precio;
+          }
+        }
+      }
+    }
+    porClase[classId] = {marcados:m, confirmados:c};
+  }
+  return {marcados,confirmados,ingresoEsporadicosBecados,ingresoEsporadicosNoBecados,porClase};
+}
+
+// El protocolo ya NO se dispara automáticamente: lo activa Flor (monitora)
+// con un botón cuando, sobre las 9:30h, revisa el semáforo tras el pase de
+// lista del profesorado. Esto evita avisos duplicados o falsos y le deja a
+// ella la decisión de pedir refuerzo.
+async function enviarProtocolo(date, total, color){
+  await set(ref(db, `alarms/${date}`), {
+    level: color, total, activadoPor: 'monitora', sentAt: new Date().toISOString()
+  });
+  if(window.emailjs && window.EMAILJS_CONFIG?.publicKey && window.EMAILJS_CONFIG.publicKey!=="TU_PUBLIC_KEY"){
+    await emailjs.send(window.EMAILJS_CONFIG.serviceId, window.EMAILJS_CONFIG.templateId, {
+      date, total, color: color.toUpperCase()
+    });
+  } else {
+    throw new Error('EmailJS no está configurado todavía (EMAILJS_CONFIG).');
+  }
+}
+
+function renderAdminDayStats(){
+  if(rol!=='admin') return;
+  const date = $('#adminDate').value || todayStr();
+  const st = computeDayStats(date);
+  const color = semaforoColor(st.marcados);
+  const box = $('#semaforoBox');
+  box.className = 'semaforo '+color;
+  $('#semaforoTexto').textContent = color==='verde' ? 'Todo bajo control'
+    : color==='amarillo' ? 'Atención: previsión alta de comensales' : 'Alerta: previsión muy alta, considerar monitor extra';
+  $('#semaforoDetalle').textContent = `${st.marcados} niños marcados hoy por el profesorado`;
+  $('#adminBanner').innerHTML = color==='verde' ? '' :
+    `<div class="banner ${color}">⚠ Semáforo en ${color.toUpperCase()}: ${st.marcados} marcados. Flor (monitora) puede activar el protocolo de refuerzo desde su vista.</div>`;
+
+  $('#adminDayStats').innerHTML = `
+    <div class="stat"><div class="n">${st.marcados}</div><div class="l">Marcados</div></div>
+    <div class="stat"><div class="n">${st.confirmados}</div><div class="l">Confirmados</div></div>
+    <div class="stat"><div class="n">${euro(st.ingresoEsporadicosNoBecados)}</div><div class="l">Ingreso esporádicos</div></div>
+    <div class="stat"><div class="n">${euro(st.ingresoEsporadicosBecados)}</div><div class="l">Ingreso becados (esporádicos)</div></div>`;
+
+  const labels = Object.keys(st.porClase);
+  const dataMarcados = labels.map(c=>st.porClase[c].marcados);
+  const dataConfirmados = labels.map(c=>st.porClase[c].confirmados);
+  if(chartDay) chartDay.destroy();
+  chartDay = new Chart($('#chartDay'), {
+    type:'bar',
+    data:{ labels, datasets:[
+      {label:'Marcados', data:dataMarcados, backgroundColor:'#F59E0B', borderRadius:6},
+      {label:'Confirmados', data:dataConfirmados, backgroundColor:'#059669', borderRadius:6}
+    ]},
+    options:{responsive:true, scales:{y:{beginAtZero:true,ticks:{stepSize:1}}}}
+  });
+}
+
+/* ---------------- Resumen mensual ---------------- */
+let chartMonthAtt=null, chartMonthIncome=null;
+function daysInMonth(yyyymm){
+  const [y,m] = yyyymm.split('-').map(Number);
+  const n = new Date(y, m, 0).getDate();
+  return Array.from({length:n}, (_,i)=> `${yyyymm}-${String(i+1).padStart(2,'0')}`);
+}
+async function getMonthData(yyyymm){
+  const dates = daysInMonth(yyyymm);
+  let totalConfirmados=0, ingresoBecados=0, ingresoNoBecados=0;
+  const perDay = [];
+  for(const date of dates){
+    if(attendanceCache[date] === undefined){
+      const snap = await get(ref(db,'attendance/'+date));
+      attendanceCache[date] = snap.val() || {};
+    }
+    const st = computeDayStats(date);
+    totalConfirmados += st.confirmados;
+    ingresoBecados += st.ingresoEsporadicosBecados;
+    ingresoNoBecados += st.ingresoEsporadicosNoBecados;
+    perDay.push(st.confirmados);
+  }
+  let ingresoMensual=0, ingresoQuincena=0;
+  for(const classId of Object.keys(students)){
+    for(const s of Object.values(students[classId])){
+      if(s.tipoPago==='mensual') ingresoMensual += Math.max(0,(precios.mesEntero||0) - (s.becado?(s.becaImporte||0):0));
+      else if(s.tipoPago==='quincena') ingresoQuincena += Math.max(0,(precios.medioMes||0) - (s.becado?(s.becaImporte||0):0));
+    }
+  }
+  return {dates, perDay, totalConfirmados, ingresoBecados, ingresoNoBecados, ingresoMensual, ingresoQuincena};
+}
+async function renderMonthStats(){
+  if(rol!=='admin') return;
+  const yyyymm = $('#adminMonth').value || todayStr().slice(0,7);
+  const d = await getMonthData(yyyymm);
+  const ingresoTotal = d.ingresoBecados + d.ingresoNoBecados + d.ingresoMensual + d.ingresoQuincena;
+  $('#adminMonthStats').innerHTML = `
+    <div class="stat"><div class="n">${d.totalConfirmados}</div><div class="l">Comidas servidas (mes)</div></div>
+    <div class="stat"><div class="n">${euro(d.ingresoMensual+d.ingresoQuincena)}</div><div class="l">Mensualidades/quincenas</div></div>
+    <div class="stat"><div class="n">${euro(d.ingresoNoBecados)}</div><div class="l">Esporádicos (no becados)</div></div>
+    <div class="stat"><div class="n">${euro(d.ingresoBecados)}</div><div class="l">Esporádicos becados</div></div>
+    <div class="stat"><div class="n">${euro(ingresoTotal)}</div><div class="l">Ingreso total estimado</div></div>`;
+  if(chartMonthAtt) chartMonthAtt.destroy();
+  chartMonthAtt = new Chart($('#chartMonthAttendance'), {
+    type:'line',
+    data:{ labels: d.dates.map(x=>x.slice(8)), datasets:[{label:'Confirmados por día', data:d.perDay, borderColor:'#0D9488', backgroundColor:'rgba(13,148,136,.12)', fill:true, tension:.25}]},
+    options:{responsive:true, plugins:{title:{display:true,text:'Asistencia diaria confirmada'}}}
+  });
+  if(chartMonthIncome) chartMonthIncome.destroy();
+  chartMonthIncome = new Chart($('#chartMonthIncome'), {
+    type:'bar',
+    data:{ labels:['Mensual/Quincena','Esporádico no becado','Esporádico becado'],
+      datasets:[{label:'Ingreso (€)', data:[d.ingresoMensual+d.ingresoQuincena, d.ingresoNoBecados, d.ingresoBecados],
+        backgroundColor:['#0369A1','#0D9488','#F59E0B'], borderRadius:6}]},
+    options:{responsive:true, plugins:{title:{display:true,text:'Ingresos por tipo'}}}
+  });
+}
+
+/* ---------------- Exportar Excel ---------------- */
+if(rol==='admin'){
+  $('#btnExport').addEventListener('click', async ()=>{
+    const yyyymm = $('#adminMonth').value || todayStr().slice(0,7);
+    const wb = XLSX.utils.book_new();
+
+    const studentRows = [];
+    for(const classId of Object.keys(students)){
+      for(const s of Object.values(students[classId])){
+        studentRows.push({Clase:classId, Nombre:s.nombre, Alergias:s.alergias||'', TipoPago:s.tipoPago,
+          Becado: s.becado?'Sí':'No', BecaImporte: s.becaImporte||0});
+      }
+    }
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(studentRows), 'Alumnos');
+
+    const d = await getMonthData(yyyymm);
+    const asistRows = d.dates.map((date,i)=>({Fecha:date, Confirmados: d.perDay[i]}));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(asistRows), 'Asistencia');
+
+    const resumenRows = [
+      {Concepto:'Comidas servidas (mes)', Valor:d.totalConfirmados},
+      {Concepto:'Ingreso mensualidades/quincenas', Valor:d.ingresoMensual+d.ingresoQuincena},
+      {Concepto:'Ingreso esporádicos no becados', Valor:d.ingresoNoBecados},
+      {Concepto:'Ingreso esporádicos becados', Valor:d.ingresoBecados}
+    ];
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(resumenRows), 'Resumen mensual');
+
+    XLSX.writeFile(wb, `comedor-afa-${yyyymm}.xlsx`);
+  });
+}
+
+}
+
+</script>
+</body>
+</html>
